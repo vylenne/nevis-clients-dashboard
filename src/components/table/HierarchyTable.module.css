@@ -1,0 +1,73 @@
+.scroller {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.scroller:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cell rules are all scoped under .table so later overrides share the same specificity. */
+.table th,
+.table td {
+  height: 56px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table .monthHeader {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  text-align: right;
+}
+
+.table .value {
+  text-align: right;
+}
+
+.table .monthHeader:last-child,
+.table .value:last-child {
+  padding-inline-end: var(--space-4);
+}
+
+/* The name column stays visible while the months scroll horizontally. */
+.table .nameHeader,
+.table .rowHeader {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 224px;
+  padding-inline-start: var(--space-4);
+  background: var(--color-surface);
+  font-weight: 400;
+  text-align: left;
+}
+
+.table .row:hover > * {
+  background: var(--color-row-hover);
+}
+
+/* Narrow screens: the sticky name column may wrap so that month columns stay visible. */
+@media (max-width: 600px) {
+  .table .nameHeader,
+  .table .rowHeader {
+    width: 160px;
+    min-width: 0;
+    padding-inline: var(--space-3) var(--space-2);
+    white-space: normal;
+  }
+}

@@ -10,7 +10,11 @@ import {
 } from '../../../tests/helpers/controllableFetch';
 import { Dashboard } from './Dashboard';
 
-const LOADED_TEXT = 'Client data loaded for Company.';
+const TABLE_NAME = 'Clients per month by company, branch, adviser and acquisition channel';
+
+function findTable() {
+  return screen.findByRole('table', { name: TABLE_NAME });
+}
 
 function heading() {
   return screen.getByRole('heading', { level: 1, name: 'Clients' });
@@ -22,7 +26,7 @@ async function showError(requests: readonly PendingRequest[], index = 0) {
 }
 
 describe('Dashboard request states', () => {
-  it('shows the heading and a loading status, then the loaded confirmation', async () => {
+  it('shows the heading and a loading status, then the table with a single success announcement', async () => {
     const requests = installControllableFetch();
     render(<Dashboard />);
 
@@ -32,9 +36,12 @@ describe('Dashboard request states', () => {
 
     requestAt(requests, 0).respond(okResponse());
 
-    expect(await screen.findByText(LOADED_TEXT)).toBeVisible();
+    expect(await findTable()).toBeVisible();
     expect(heading()).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('');
+    // Announced once through the persistent live region; the table itself is the visual cue.
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Client data loaded.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
@@ -79,7 +86,7 @@ describe('Dashboard request states', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
     expect(screen.getByRole('status')).toHaveTextContent('');
     expect(heading()).toBeVisible();
-    expect(screen.queryByText(LOADED_TEXT)).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('retries from the error state: error → loading → success, keeping focus off <body>', async () => {
@@ -100,7 +107,7 @@ describe('Dashboard request states', () => {
 
     requestAt(requests, 1).respond(okResponse());
 
-    expect(await screen.findByText(LOADED_TEXT)).toBeVisible();
+    expect(await findTable()).toBeVisible();
     expect(heading()).toHaveFocus();
     expect(screen.getByRole('status')).toBe(statusRegion);
   });
@@ -134,7 +141,7 @@ describe('Dashboard request states', () => {
     expect(requests).toHaveLength(2);
     expect(heading()).toHaveFocus();
     requestAt(requests, 1).respond(okResponse());
-    expect(await screen.findByText(LOADED_TEXT)).toBeVisible();
+    expect(await findTable()).toBeVisible();
   });
 
   it('works under StrictMode, as rendered by src/main.tsx', async () => {
@@ -146,7 +153,7 @@ describe('Dashboard request states', () => {
     requestAt(requests, 0).respond(errorResponse(500));
     requestAt(requests, 1).respond(okResponse());
 
-    expect(await screen.findByText(LOADED_TEXT)).toBeVisible();
+    expect(await findTable()).toBeVisible();
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });

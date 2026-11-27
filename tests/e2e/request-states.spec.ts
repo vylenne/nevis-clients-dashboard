@@ -26,7 +26,10 @@ test('recovers from a failed request via keyboard retry', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Retry' })).toBeFocused();
   await page.keyboard.press('Enter');
 
-  await expect(page.getByText('Client data loaded for Company.')).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Clients per month by company, branch, adviser and acquisition channel' }),
+  ).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Client data loaded.');
   await expect(alert).toHaveCount(0);
   await expect(heading).toBeFocused();
   expect(intercepted).toBe(1);

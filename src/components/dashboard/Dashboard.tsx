@@ -1,10 +1,17 @@
 import { useRef } from 'react';
 import type { ClientsLoadErrorKind } from '../../api/fetchClients';
 import { useClients, type ClientsState } from '../../api/useClients';
+import type { ClientNode } from '../../domain/tree';
+import { visibleRows } from '../../domain/visibleRows';
+import { HierarchyTable } from '../table/HierarchyTable';
+import { useExpansion } from '../table/useExpansion';
+import styles from './Dashboard.module.css';
 import { RequestStatus, type RequestStatusProps } from './RequestStatus';
 
 const LOADING_MESSAGE = 'Loading client data…';
+const SUCCESS_MESSAGE = 'Client data loaded.';
 const ERROR_TITLE = 'Client data could not be loaded';
+const TABLE_CAPTION = 'Clients per month by company, branch, adviser and acquisition channel';
 
 /** User-facing explanations; technical details (status codes, causes) are never rendered. */
 const ERROR_MESSAGES: Readonly<Record<ClientsLoadErrorKind, string>> = {
@@ -15,9 +22,13 @@ const ERROR_MESSAGES: Readonly<Record<ClientsLoadErrorKind, string>> = {
   unexpected: 'Something went wrong while loading the client data. Please try again.',
 };
 
-/** Owns the request lifecycle and decides what the page shows for each request state. */
+/** Initial state from the design: the company row is open, everything below it is closed. */
+const isInitiallyExpanded = (node: ClientNode) => node.kind === 'company';
+
+/** Owns the request lifecycle and the table's expansion state, and composes the page. */
 export function Dashboard() {
   const { state, retry } = useClients();
+  const expansion = useExpansion(isInitiallyExpanded);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // The retry button disappears while the request runs, so move focus to the page heading
@@ -28,8 +39,8 @@ export function Dashboard() {
   };
 
   return (
-    <main>
-      <h1 ref={headingRef} tabIndex={-1}>
+    <main className={styles['page']}>
+      <h1 ref={headingRef} tabIndex={-1} className={styles['title']}>
         Clients
       </h1>
       {/* Always the same element type at the same position, so its live region stays mounted. */}
@@ -44,13 +55,18 @@ export function Dashboard() {
         <RequestStatus {...nonErrorStatus(state)} />
       )}
       {state.status === 'success' && (
-        // Temporary Phase 2 confirmation; replaced by the chart and table in later phases.
-        <p>Client data loaded for {state.data.name}.</p>
+        <HierarchyTable
+          caption={TABLE_CAPTION}
+          rows={visibleRows(state.data, expansion.isExpanded)}
+          onToggle={expansion.toggle}
+        />
       )}
     </main>
   );
 }
 
 function nonErrorStatus(state: Exclude<ClientsState, { status: 'error' }>): RequestStatusProps {
-  return state.status === 'loading' ? { status: 'loading', message: LOADING_MESSAGE } : { status: 'idle' };
+  return state.status === 'loading'
+    ? { status: 'loading', message: LOADING_MESSAGE }
+    : { status: 'success', message: SUCCESS_MESSAGE };
 }

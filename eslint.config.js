@@ -34,6 +34,15 @@ export default tseslint.config(
     ...jsxA11y.flatConfigs.strict,
   },
   {
+    files: ['src/**/*.tsx'],
+    rules: {
+      // A named, horizontally scrollable region must be keyboard-focusable so its content can
+      // be scrolled without a mouse (axe: scrollable-region-focusable). Only adds 'region' to
+      // the rule's default allowance.
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: [], roles: ['tabpanel', 'region'] }],
+    },
+  },
+  {
     files: ['server/**/*.ts', 'tests/**/*.ts', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },

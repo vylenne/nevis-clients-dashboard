@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const expectedFixtureFile = path.resolve(import.meta.dirname, '../fixtures/clients.expected.json');
+const TABLE_NAME = 'Clients per month by company, branch, adviser and acquisition channel';
 
 test('serves the production client bundle, which loads the client data from the real API', async ({
   page,
@@ -25,7 +26,10 @@ test('serves the production client bundle, which loads the client data from the 
 
   await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
   expect((await apiResponse).status()).toBe(200);
-  await expect(page.getByText('Client data loaded for Company.')).toBeVisible();
+  const table = page.getByRole('table', { name: TABLE_NAME });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('rowheader', { name: /^Company level 1 company$/ })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Client data loaded.');
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(pageErrors).toStrictEqual([]);
 });

@@ -1,0 +1,85 @@
+.name {
+  --indent-step: 32px;
+  --chevron-size: 16px;
+  --gap: var(--space-2);
+
+  display: flex;
+  align-items: center;
+}
+
+.name[data-level='2'] {
+  padding-inline-start: var(--indent-step);
+}
+
+.name[data-level='3'] {
+  padding-inline-start: calc(2 * var(--indent-step));
+}
+
+.name[data-level='4'] {
+  padding-inline-start: calc(3 * var(--indent-step));
+}
+
+.toggle,
+.leaf {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.toggle {
+  /* Negative margin keeps the label aligned with leaves while enlarging the hit area. */
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.chevron,
+.chevronSpace {
+  flex: none;
+  width: var(--chevron-size);
+  height: var(--chevron-size);
+}
+
+.chevron {
+  transition: transform 120ms ease-out;
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-avatar);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 600px) {
+  .name {
+    --indent-step: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

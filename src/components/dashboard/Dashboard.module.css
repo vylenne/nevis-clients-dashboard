@@ -1,0 +1,17 @@
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.title {
+  margin: 0 0 var(--space-4);
+  font-size: 2rem;
+  font-weight: 400;
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: var(--space-4) var(--space-3);
+  }
+}

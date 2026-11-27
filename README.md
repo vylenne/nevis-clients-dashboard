@@ -2,7 +2,7 @@
 
 A dashboard over the supplied client data: a stacked bar chart over time and a hierarchical monthly table (Company → Branch → Adviser → Acquisition channel), served by a Node.js REST API.
 
-> **Status: Phase 2 (data layer).** The API serves the supplied payload, and the client fetches, validates and maps it with loading, error and retry states. The chart and table, final styling, assumptions and open questions are added in later phases.
+> **Status: Phase 3 (hierarchy table).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows it in an accessible, expandable monthly table. The chart, final styling, assumptions and open questions are added in later phases.
 
 ## Requirements
 
