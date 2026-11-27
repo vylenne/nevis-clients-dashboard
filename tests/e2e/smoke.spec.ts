@@ -1,11 +1,15 @@
-// Phase 1 production smoke test: runs against `npm run build && npm start` (see playwright.config.ts).
+// Production smoke tests: run against `npm run build && npm start` (see playwright.config.ts).
+// The API is real here; nothing is intercepted.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const expectedFixtureFile = path.resolve(import.meta.dirname, '../fixtures/clients.expected.json');
 
-test('serves the production client bundle and renders the page shell', async ({ page, request }) => {
+test('serves the production client bundle, which loads the client data from the real API', async ({
+  page,
+  request,
+}) => {
   const pageErrors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') pageErrors.push(message.text());
@@ -16,9 +20,13 @@ test('serves the production client bundle and renders the page shell', async ({ 
   expect(html, 'must be the built index.html, not the Vite dev entry').not.toContain('/src/main.tsx');
   expect(html).toMatch(/\/assets\/index-[\w-]+\.js/);
 
+  const apiResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/clients');
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
+  expect((await apiResponse).status()).toBe(200);
+  await expect(page.getByText('Client data loaded for Company.')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect(pageErrors).toStrictEqual([]);
 });
 

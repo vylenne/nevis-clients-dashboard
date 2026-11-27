@@ -17,8 +17,28 @@ export default defineConfig({
     emptyOutDir: true,
   },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts', 'tests/api/**/*.test.ts'],
-    environment: 'node',
     restoreMocks: true,
+    unstubGlobals: true,
+    projects: [
+      {
+        // Server, API contract and pure domain/data-layer tests run in plain Node.
+        extends: true,
+        test: {
+          name: 'node',
+          include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'tests/api/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        // Only React component and hook tests (*.test.tsx) use jsdom.
+        extends: true,
+        test: {
+          name: 'dom',
+          include: ['src/**/*.test.tsx'],
+          environment: 'jsdom',
+          setupFiles: ['tests/setup/dom.ts'],
+        },
+      },
+    ],
   },
 });

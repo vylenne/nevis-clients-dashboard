@@ -1,9 +1,5 @@
-// Phase 1 placeholder: proves the production build and server wiring.
-// The dashboard (data fetching, chart and table) is added in later phases.
+import { Dashboard } from './components/dashboard/Dashboard';
+
 export function App() {
-  return (
-    <main>
-      <h1>Clients</h1>
-    </main>
-  );
+  return <Dashboard />;
 }

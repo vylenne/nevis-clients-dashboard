@@ -1,6 +1,6 @@
-// Phase 1 skeleton checks for the REST API. The full data contract suite is added in Phase 2.
+// HTTP behaviour of the REST API (status codes, headers, routing, data loading).
+// The payload contract against the independent fixture lives in clients.contract.test.ts.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
@@ -10,7 +10,6 @@ import { loadClientsJson } from '../../server/data.js';
 
 const projectRoot = path.resolve(import.meta.dirname, '../..');
 const runtimeDataFile = path.join(projectRoot, 'data', 'clients.json');
-const expectedFixtureFile = path.join(projectRoot, 'tests', 'fixtures', 'clients.expected.json');
 
 const tempDirs: string[] = [];
 
@@ -34,15 +33,6 @@ describe('GET /api/clients', () => {
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toBe('application/json; charset=utf-8');
     expect(response.text).toBe(clientsJson.toString('utf8'));
-  });
-
-  it('serves a payload deep-equal to the independently kept fixture', async () => {
-    const expected: unknown = JSON.parse(await readFile(expectedFixtureFile, 'utf8'));
-    const response = await request(createApp({ clientsJson: loadClientsJson(runtimeDataFile) })).get(
-      '/api/clients',
-    );
-
-    expect(response.body).toStrictEqual(expected);
   });
 
   it('rejects other methods with 405 and an Allow header', async () => {
