@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+.vite/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+coverage/
+playwright-report/
+playwright/.cache/
+test-results/
+blob-report/
+
+# Claude Code and local working documents
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.local/
+
+# IDE and editors
+.idea/
+.vscode/
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
