@@ -56,6 +56,10 @@ function disclosure(name: string) {
   return screen.getByRole('button', { name });
 }
 
+function selectButton(name: string) {
+  return screen.getByRole('button', { name: `Show ${name} in chart` });
+}
+
 describe('HierarchyTable in the dashboard', () => {
   it('has a name column and the 12 months in chronological order', async () => {
     const { table } = await renderLoadedTable();
@@ -96,18 +100,32 @@ describe('HierarchyTable in the dashboard', () => {
     ]);
   });
 
-  it('offers no disclosure control on nodes without children', async () => {
+  it('offers no disclosure control on nodes without children, but lets every row be selected', async () => {
     const { user, table } = await renderLoadedTable();
     await user.click(disclosure('Branch 1'));
     await user.click(disclosure('Anna Blackwood'));
 
+    // Disclosure buttons and select buttons, in DOM order.
     expect(accessibleNames(table, 'button')).toStrictEqual([
       'Company',
+      'Show Company in chart',
       'Branch 1',
+      'Show Branch 1 in chart',
       'Anna Blackwood',
+      'Show Anna Blackwood in chart',
+      'Show Existing clients in chart',
+      'Show New organic in chart',
+      'Show New paid in chart',
+      'Show James Walker in chart',
+      'Show Maria Gutierrez in chart',
+      'Show Robert Chen in chart',
+      'Show Sarah Smith in chart',
+      'Show Branch 2 in chart',
+      'Show Branch 3 in chart',
     ]);
     for (const leaf of ['Branch 2', 'Branch 3', 'James Walker', 'Sarah Smith', 'Existing clients', 'New paid']) {
       expect(screen.queryByRole('button', { name: leaf })).not.toBeInTheDocument();
+      expect(selectButton(leaf)).not.toHaveAttribute('aria-expanded');
     }
   });
 
@@ -202,25 +220,85 @@ describe('HierarchyTable in the dashboard', () => {
     await user.click(disclosure('Branch 1'));
     disclosure('Company').focus();
 
-    await user.tab();
-    expect(disclosure('Branch 1')).toHaveFocus();
-    await user.tab();
-    expect(document.body).toHaveFocus();
+    const tabOrder: (string | null)[] = [];
+    for (let step = 0; step < 6; step += 1) {
+      await user.tab();
+      const active = document.activeElement;
+      tabOrder.push(active === document.body ? 'body' : (active?.getAttribute('aria-label') ?? active?.textContent ?? null));
+    }
+    expect(tabOrder).toStrictEqual([
+      'Show Company in chart',
+      '', // Branch 1 disclosure (chevron only; named by the row's name)
+      'Show Branch 1 in chart',
+      'Show Branch 2 in chart',
+      'Show Branch 3 in chart',
+      'body',
+    ]);
   });
 
-  it('describes each disclosure button with its level and parent', async () => {
+  it('describes the disclosure and select buttons with the level and parent', async () => {
     const { user } = await renderLoadedTable();
     await user.click(disclosure('Branch 1'));
 
     expect(disclosure('Company')).toHaveAccessibleDescription('level 1 company');
     expect(disclosure('Branch 1')).toHaveAccessibleDescription('level 2 branch, in Company');
     expect(disclosure('Anna Blackwood')).toHaveAccessibleDescription('level 3 adviser, in Branch 1');
+    expect(selectButton('Anna Blackwood')).toHaveAccessibleDescription('level 3 adviser, in Branch 1');
+    expect(selectButton('James Walker')).toHaveAccessibleDescription('level 3 adviser, in Branch 1');
+  });
+
+  it('keeps selection and expansion independent', async () => {
+    const { user } = await renderLoadedTable();
+
+    // Default chart scope: Company.
+    expect(selectButton('Company')).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'false');
+
+    // Selecting by name does not expand.
+    await user.click(selectButton('Branch 1'));
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton('Company')).toHaveAttribute('aria-pressed', 'false');
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'false');
+
+    // Expanding by chevron does not select.
+    await user.click(disclosure('Branch 1'));
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'true');
+    expect(selectButton('Anna Blackwood')).toHaveAttribute('aria-pressed', 'false');
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
+
+    // Keyboard selection with Enter and Space.
+    selectButton('Anna Blackwood').focus();
+    await user.keyboard('{Enter}');
+    expect(selectButton('Anna Blackwood')).toHaveAttribute('aria-pressed', 'true');
+    selectButton('Sarah Smith').focus();
+    await user.keyboard(' ');
+    expect(selectButton('Sarah Smith')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+  });
+
+  it('moves the selection to the collapsed ancestor and keeps it there when reopened', async () => {
+    const { user } = await renderLoadedTable();
+    await user.click(disclosure('Branch 1'));
+    await user.click(selectButton('Anna Blackwood'));
+
+    await user.click(disclosure('Branch 1'));
+
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
+    expect(disclosure('Branch 1')).toHaveFocus();
+
+    await user.click(disclosure('Branch 1'));
+
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
+    expect(selectButton('Anna Blackwood')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('places the table in a named, keyboard-focusable scroll region', async () => {
     const { user } = await renderLoadedTable();
 
     const region = screen.getByRole('region', { name: TABLE_NAME });
+    // The chart's scroll region comes first in the tab order, then the table's.
+    await user.tab();
+    expect(screen.getByRole('region', { name: 'Clients per month: Company' })).toHaveFocus();
     await user.tab();
 
     expect(region).toHaveFocus();
@@ -239,9 +317,18 @@ describe('HierarchyTable with synthetic data', () => {
       children: [{ id: 'b', name: 'Empty branch', kind: 'branch', values: zeros, children: [] }],
     };
 
-    render(<HierarchyTable caption="Test" rows={visibleRows(tree, () => true)} onToggle={vi.fn()} />);
+    render(
+      <HierarchyTable
+        caption="Test"
+        rows={visibleRows(tree, () => true)}
+        selectedId="c"
+        onToggle={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
 
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toStrictEqual(['Root']);
+    expect(accessibleNames(document.body, 'button')).toStrictEqual(['Root', 'Show Root in chart', 'Show Empty branch in chart']);
+    expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(1);
     const emptyBranchRow = screen.getAllByRole('row')[2];
     if (emptyBranchRow === undefined) throw new Error('missing row');
     expect(within(emptyBranchRow).getByRole('rowheader')).toHaveTextContent('Empty branch level 2 branch, in Root');

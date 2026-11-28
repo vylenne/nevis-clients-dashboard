@@ -51,7 +51,7 @@ test('drills from the company down to acquisition channels and back', async ({ p
   ]);
 
   // 3–4. Expand Branch 1: five advisers with their own figures.
-  const branch1 = page.getByRole('button', { name: 'Branch 1' });
+  const branch1 = page.getByRole('button', { name: 'Branch 1', exact: true });
   await expect(branch1).toHaveAttribute('aria-expanded', 'false');
   await branch1.click();
   await expect(branch1).toHaveAttribute('aria-expanded', 'true');
@@ -73,7 +73,7 @@ test('drills from the company down to acquisition channels and back', async ({ p
   await expect(row(page, 'Branch 1').getByRole('cell').nth(6)).toHaveText('214');
 
   // 5–6. Expand Anna Blackwood with the keyboard: three acquisition channels.
-  const anna = page.getByRole('button', { name: 'Anna Blackwood' });
+  const anna = page.getByRole('button', { name: 'Anna Blackwood', exact: true });
   await anna.focus();
   await page.keyboard.press('Enter');
   await expect(anna).toHaveAttribute('aria-expanded', 'true');
@@ -96,7 +96,7 @@ test('drills from the company down to acquisition channels and back', async ({ p
   await page.keyboard.press('Space');
   await expect(branch1).toHaveAttribute('aria-expanded', 'false');
   await expect(branch1).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Anna Blackwood' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Anna Blackwood', exact: true })).toHaveCount(0);
   await expect(row(page, 'New paid')).toHaveCount(0);
   await expect(table(page).getByRole('rowheader')).toHaveCount(4);
 });
@@ -107,8 +107,8 @@ test('has no automated accessibility violations in the initial and expanded stat
 
   expect(await scanForViolations(page), 'initial state').toStrictEqual([]);
 
-  await page.getByRole('button', { name: 'Branch 1' }).click();
-  await page.getByRole('button', { name: 'Anna Blackwood' }).click();
+  await page.getByRole('button', { name: 'Branch 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Anna Blackwood', exact: true }).click();
   await expect(row(page, 'New paid')).toBeVisible();
 
   expect(await scanForViolations(page), 'Branch 1 and Anna Blackwood expanded').toStrictEqual([]);

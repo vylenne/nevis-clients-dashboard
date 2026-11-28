@@ -1,0 +1,144 @@
+/* Panel: fixed height from the design; the plot takes whatever the legend and note leave. */
+.chart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chart-gap);
+  height: var(--chart-height);
+  min-width: 0;
+  margin: 0;
+  padding: var(--chart-padding-block) var(--chart-padding-inline);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-content-secondary);
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line-height);
+}
+
+/* Hidden caption and summary sit in the panel's corner, clear of the axis labels. */
+.chart > :global(.visually-hidden) {
+  top: 0;
+  left: 0;
+}
+
+.scroller {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto hidden;
+}
+
+.scroller:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.canvas {
+  display: grid;
+  grid-template-columns: var(--chart-axis-width) minmax(0, 1fr);
+  /* Room for the top axis label, the plot, the month labels. */
+  grid-template-rows: var(--space-2) minmax(0, 1fr) var(--chart-x-labels-height);
+  height: 100%;
+  /* Below this width the bars scroll instead of getting thinner. */
+  min-width: calc(var(--chart-axis-width) + 12 * var(--chart-month-min-width));
+}
+
+/* The value axis stays in view while the bars scroll (same idea as the table's name column). */
+.yAxis {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  grid-row: 1 / -1;
+  grid-column: 1;
+  background: var(--color-surface);
+}
+
+.yTicks {
+  position: absolute;
+  inset: var(--space-2) 0 var(--chart-x-labels-height);
+}
+
+.yTick {
+  position: absolute;
+  right: var(--space-2);
+  transform: translateY(-50%);
+}
+
+.plot {
+  display: block;
+  grid-row: 2;
+  grid-column: 2;
+  overflow: visible;
+}
+
+.gridLine {
+  stroke: var(--color-chart-grid);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.reportedHalo {
+  stroke: var(--color-surface);
+  stroke-width: 4;
+}
+
+.reportedMarker,
+.noteMarker line {
+  stroke: var(--color-content-primary);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.xLabels {
+  display: grid;
+  grid-row: 3;
+  grid-column: 2;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  list-style: none;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  flex: none;
+  width: var(--chart-swatch-size);
+  height: var(--chart-swatch-size);
+  border-radius: 2px;
+}
+
+.note {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: center;
+}
+
+.noteMarker {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .chart {
+    padding-inline: var(--space-4);
+  }
+}

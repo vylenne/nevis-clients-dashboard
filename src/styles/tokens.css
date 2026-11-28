@@ -10,6 +10,7 @@
   /* Row hover: #141413 at 8% (#14141314). Kept as an opacity so tables can composite it onto
      their opaque surface. */
   --opacity-row-hover: 8%;
+  --opacity-row-selected: 4%; /* implementation: chart scope row, lighter than hover */
   --color-line: #14141314; /* Outline / Line solid: #141413 at 8% */
   --color-avatar-fallback: var(--color-line); /* implementation: no photos supplied */
   --color-focus: var(--color-content-primary); /* implementation */
@@ -23,6 +24,8 @@
   --font-title-line-height: 1.25;
   --font-body-size: 14px;
   --font-body-line-height: 20px;
+  --font-caption-size: 12px; /* chart legend and axis labels */
+  --font-caption-line-height: 16px;
 
   /* Spacing scale */
   --space-1: 4px;
@@ -42,6 +45,12 @@
   --chart-padding-block: 16px;
   --chart-padding-inline: 24px;
   --chart-height: 430px; /* including padding, at the desktop reference viewport */
+  --chart-axis-width: 40px; /* implementation: y-axis labels, kept visible while bars scroll */
+  --chart-x-labels-height: 32px; /* implementation */
+  --chart-month-min-width: 60px; /* implementation: keeps bars readable on narrow screens */
+  --chart-gap: 12px; /* implementation: plot → legend → note */
+  --chart-swatch-size: 8px; /* legend swatch, estimated from the design screenshot */
+  --color-chart-grid: #14141333; /* dotted grid, estimated from the design screenshot */
 
   /* Table */
   --table-row-height: 56px; /* includes the 1px bottom divider */

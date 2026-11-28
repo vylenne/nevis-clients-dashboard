@@ -1,5 +1,6 @@
 // The table at 375 CSS px: no page-level horizontal overflow; months reachable by scrolling the
 // table's own (keyboard-focusable) container while the name column stays visible.
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const TABLE_NAME = 'Clients per month by company, branch, adviser and acquisition channel';
@@ -12,8 +13,8 @@ test('keeps horizontal overflow inside the table at 375px', async ({ page }) => 
   await expect(region).toBeVisible();
 
   // Deepest rows open: the widest name column the data can produce.
-  await page.getByRole('button', { name: 'Branch 1' }).click();
-  await page.getByRole('button', { name: 'Anna Blackwood' }).click();
+  await page.getByRole('button', { name: 'Branch 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Anna Blackwood', exact: true }).click();
   const deepestRowHeader = page.getByRole('rowheader', { name: /^New paid level 4 / });
   await expect(deepestRowHeader).toBeVisible();
 
@@ -41,7 +42,7 @@ test('keeps horizontal overflow inside the table at 375px', async ({ page }) => 
   await expect(lastMonth).toBeInViewport();
   // The sticky name column remains on screen while scrolled.
   await expect(deepestRowHeader).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Anna Blackwood' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Anna Blackwood', exact: true })).toBeInViewport();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBeLessThanOrEqual(0);
@@ -51,8 +52,8 @@ test('reaches the last month with pointer scrolling and keeps 24px disclosure ta
   await page.goto('/');
   const region = page.getByRole('region', { name: TABLE_NAME });
   await expect(region).toBeVisible();
-  await page.getByRole('button', { name: 'Branch 1' }).click();
-  await page.getByRole('button', { name: 'Anna Blackwood' }).click();
+  await page.getByRole('button', { name: 'Branch 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Anna Blackwood', exact: true }).click();
 
   for (const name of ['Company', 'Branch 1', 'Anna Blackwood']) {
     const target = await page.getByRole('button', { name, exact: true }).boundingBox();
@@ -62,12 +63,57 @@ test('reaches the last month with pointer scrolling and keeps 24px disclosure ta
 
   const lastMonth = page.getByRole('columnheader', { name: 'Jan 2025' });
   await expect(lastMonth).not.toBeInViewport();
+  // The table sits below the chart: bring its first rows on screen, then wheel over them.
+  await page.getByRole('rowheader', { name: /^Company level 1 / }).scrollIntoViewIfNeeded();
   const box = await region.boundingBox();
   expect(box).not.toBeNull();
   if (box === null) return;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2, Math.max(box.y, 0) + 80);
   await page.mouse.wheel(2000, 0);
 
   await expect(lastMonth).toBeInViewport();
-  await expect(page.getByRole('rowheader', { name: /^New paid level 4 / })).toBeInViewport();
+  // The sticky name column stays on screen.
+  await expect(page.getByRole('rowheader', { name: /^Company level 1 / })).toBeInViewport();
+});
+
+test('scrolls the chart inside its own container at 375px, keeping the value axis in view', async ({ page }) => {
+  await page.goto('/');
+  const chartRegion = page.getByRole('region', { name: 'Clients per month: Company' });
+  await expect(chartRegion).toBeVisible();
+
+  const pageOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(pageOverflow, 'page must not scroll horizontally').toBeLessThanOrEqual(0);
+  const overflow = await chartRegion.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow, 'bars overflow inside the chart container').toBeGreaterThan(0);
+
+  // Bars stay readable rather than shrinking to fit.
+  const firstBar = await chartRegion.locator('[data-month="2024-02"] rect[data-series]').first().boundingBox();
+  expect(firstBar?.width).toBeGreaterThanOrEqual(40);
+
+  // The legend wraps inside the panel.
+  const figure = await page.getByRole('figure').boundingBox();
+  const legend = await page.getByRole('list', { name: 'Legend' }).boundingBox();
+  expect((legend?.x ?? 0) + (legend?.width ?? 0)).toBeLessThanOrEqual((figure?.x ?? 0) + (figure?.width ?? 0));
+
+  const lastMonth = chartRegion.locator('li', { hasText: 'Jan 2025' });
+  const zeroLabel = chartRegion.locator('span', { hasText: /^0$/ });
+  await expect(lastMonth).not.toBeInViewport();
+
+  await chartRegion.focus();
+  await expect(chartRegion).toBeFocused();
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press('ArrowRight');
+  }
+
+  await expect(lastMonth).toBeInViewport();
+  await expect(zeroLabel).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.passes.map((rule) => rule.id)).toEqual(expect.arrayContaining(['scrollable-region-focusable']));
+  expect(results.violations.map((violation) => violation.id)).toStrictEqual([]);
 });

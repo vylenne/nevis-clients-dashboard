@@ -3,6 +3,14 @@ import type { CompanyDto } from './transport';
 
 export type NodeKind = 'company' | 'branch' | 'employee' | 'channel';
 
+/** User-facing names of the hierarchy levels (the design calls employees "advisers"). */
+export const NODE_KIND_LABELS: Readonly<Record<NodeKind, string>> = {
+  company: 'company',
+  branch: 'branch',
+  employee: 'adviser',
+  channel: 'acquisition channel',
+};
+
 /**
  * A node of the client hierarchy, independent of the transport's per-level child keys.
  *

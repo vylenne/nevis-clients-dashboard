@@ -1,10 +1,13 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ClientsLoadErrorKind } from '../../api/fetchClients';
 import { useClients, type ClientsState } from '../../api/useClients';
+import { buildChartModel } from '../../domain/chartModel';
+import { selectionAfterToggle, visibleSelection } from '../../domain/selection';
 import type { ClientNode } from '../../domain/tree';
 import { visibleRows } from '../../domain/visibleRows';
+import { ClientsChart } from '../chart/ClientsChart';
 import { HierarchyTable } from '../table/HierarchyTable';
-import { useExpansion } from '../table/useExpansion';
+import { useExpansion, type Expansion } from '../table/useExpansion';
 import styles from './Dashboard.module.css';
 import { RequestStatus, type RequestStatusProps } from './RequestStatus';
 
@@ -25,10 +28,16 @@ const ERROR_MESSAGES: Readonly<Record<ClientsLoadErrorKind, string>> = {
 /** Initial state from the design: the company row is open, everything below it is closed. */
 const isInitiallyExpanded = (node: ClientNode) => node.kind === 'company';
 
-/** Owns the request lifecycle and the table's expansion state, and composes the page. */
+/**
+ * Owns the request lifecycle, the table's expansion state and the chart selection, and composes
+ * the page. Expansion and selection are separate state: the chevron only expands or collapses,
+ * the row name only selects the chart scope.
+ */
 export function Dashboard() {
   const { state, retry } = useClients();
   const expansion = useExpansion(isInitiallyExpanded);
+  // Undefined means the default scope, the root (Company).
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // The retry button disappears while the request runs, so move focus to the page heading
@@ -55,13 +64,42 @@ export function Dashboard() {
         <RequestStatus {...nonErrorStatus(state)} />
       )}
       {state.status === 'success' && (
-        <HierarchyTable
-          caption={TABLE_CAPTION}
-          rows={visibleRows(state.data, expansion.isExpanded)}
-          onToggle={expansion.toggle}
-        />
+        <ClientsView root={state.data} expansion={expansion} selectedId={selectedId} onSelect={setSelectedId} />
       )}
     </main>
+  );
+}
+
+interface ClientsViewProps {
+  readonly root: ClientNode;
+  readonly expansion: Expansion;
+  readonly selectedId: string | undefined;
+  readonly onSelect: (id: string | undefined) => void;
+}
+
+/** Chart and table for the loaded tree. The chart scope is always a visible row. */
+function ClientsView({ root, expansion, selectedId, onSelect }: ClientsViewProps) {
+  const scope = visibleSelection(root, selectedId, expansion.isExpanded);
+
+  const handleToggle = (node: ClientNode) => {
+    // Collapsing a row that hides the selection moves the selection up for good.
+    onSelect(selectionAfterToggle(root, selectedId, node, expansion.isExpanded));
+    expansion.toggle(node);
+  };
+
+  return (
+    <>
+      <ClientsChart model={buildChartModel(root, scope)} />
+      <HierarchyTable
+        caption={TABLE_CAPTION}
+        rows={visibleRows(root, expansion.isExpanded)}
+        selectedId={scope.id}
+        onToggle={handleToggle}
+        onSelect={(node) => {
+          onSelect(node.id);
+        }}
+      />
+    </>
   );
 }
 

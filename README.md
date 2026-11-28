@@ -2,7 +2,7 @@
 
 A dashboard over the supplied client data: a stacked bar chart over time and a hierarchical monthly table (Company → Branch → Adviser → Acquisition channel), served by a Node.js REST API.
 
-> **Status: Phase 5 (layout and styling).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows it in an accessible, expandable monthly table styled to the Figma specification. The chart, assumptions and open questions are added in later phases.
+> **Status: Phase 4 (stacked bar chart).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows a stacked bar chart and an accessible, expandable monthly table styled to the Figma specification. A final review (Phase 6) follows.
 
 ## Requirements
 
@@ -32,6 +32,19 @@ A dashboard over the supplied client data: a stacked bar chart over time and a h
 ## API
 
 `GET /api/clients` returns the supplied payload (`data/clients.json`) byte-for-byte as `application/json`. Other methods → `405`; unknown `/api/*` paths → JSON `404`.
+
+## Chart behaviour and assumptions
+
+The product questions about the chart are still open with Nevis; these are the working assumptions, agreed with the project owner:
+
+- **Scope.** The chart shows the row selected in the table (Company by default). Its bars stack the selected node's *immediate children*: Company → branches, Branch 1 → advisers, Anna Blackwood → acquisition channels. A node without children (for example James Walker or a channel) is drawn as a single series of its own values.
+- **Selection vs expansion.** The chevron only expands or collapses; the row name is a separate button ("Show … in chart", `aria-pressed`) that only selects. If collapsing a row hides the selected node, the selection moves to the nearest visible ancestor (the collapsed row) and stays there when the row is reopened.
+- **Discrepancies.** Bars always stack the children's supplied values; nothing is corrected or re-summed into the data. When the selected node's own reported total differs from its children's sum, a dashed marker shows the reported total for that month and a note appears under the legend.
+- **Axis.** The value axis starts at 0 and is recalculated per scope from both the stacked totals and the reported totals (at most five whole-number intervals: Company 0–400, Branch 1 0–250, Anna 0–40).
+- **Colours.** Each node has one colour, by node ID, wherever it appears: its colour is chosen among its siblings, so it is the same in its parent's breakdown and in its own single-series chart (James Walker is peach in Branch 1's chart and on his own; Branch 2 is peach in Company's chart and on its own). Acquisition channels keep the Figma colours by name (Existing clients `#B29DF8`, New organic `#F4BEB4`, New paid `#A75E6E`); other nodes take the palette in source order among their siblings, extended with two muted colours (`#7FAFA6`, `#E2C07E`) and three spares. Colours never repeat within a chart; nodes that never share a chart may share a colour.
+- **No tooltip, non-interactive legend.** The values are also available to assistive technology as a visually hidden table inside the chart region, together with a text summary.
+
+The chart is drawn with plain SVG and HTML (no chart library). On narrow screens the bars scroll inside the chart while the value axis stays visible.
 
 ## Fonts
 

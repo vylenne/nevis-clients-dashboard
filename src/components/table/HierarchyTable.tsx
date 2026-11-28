@@ -9,17 +9,21 @@ export interface HierarchyTableProps {
   /** Accessible name of the table (rendered as a visually hidden caption). */
   readonly caption: string;
   readonly rows: readonly VisibleRow[];
+  /** ID of the chart scope; its row is marked as selected. */
+  readonly selectedId: string;
   readonly onToggle: (node: ClientNode) => void;
+  readonly onSelect: (node: ClientNode) => void;
 }
 
 /**
  * Native, semantic table of monthly values for the visible hierarchy rows.
  *
- * Presentational: rows and the toggle callback come from the caller; it neither fetches nor
- * aggregates. The wrapper is a named, focusable region so the table can be scrolled
- * horizontally with the keyboard on narrow screens; the name column stays sticky.
+ * Presentational: rows, the selected ID and both callbacks come from the caller; it neither
+ * fetches nor aggregates, and expansion and selection stay separate. The wrapper is a named,
+ * focusable region so the table can be scrolled horizontally with the keyboard on narrow
+ * screens; the name column stays sticky.
  */
-export function HierarchyTable({ caption, rows, onToggle }: HierarchyTableProps) {
+export function HierarchyTable({ caption, rows, selectedId, onToggle, onSelect }: HierarchyTableProps) {
   const captionId = useId();
 
   return (
@@ -47,7 +51,13 @@ export function HierarchyTable({ caption, rows, onToggle }: HierarchyTableProps)
         </thead>
         <tbody>
           {rows.map((row) => (
-            <HierarchyRow key={row.node.id} row={row} onToggle={onToggle} />
+            <HierarchyRow
+              key={row.node.id}
+              row={row}
+              selected={row.node.id === selectedId}
+              onToggle={onToggle}
+              onSelect={onSelect}
+            />
           ))}
         </tbody>
       </table>

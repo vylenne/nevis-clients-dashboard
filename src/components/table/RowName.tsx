@@ -1,13 +1,6 @@
 import { useId } from 'react';
-import type { NodeKind } from '../../domain/tree';
+import { NODE_KIND_LABELS, type NodeKind } from '../../domain/tree';
 import styles from './RowName.module.css';
-
-const KIND_LABELS: Readonly<Record<NodeKind, string>> = {
-  company: 'company',
-  branch: 'branch',
-  employee: 'adviser',
-  channel: 'acquisition channel',
-};
 
 export interface RowNameProps {
   readonly name: string;
@@ -17,55 +10,81 @@ export interface RowNameProps {
   readonly parentName: string | undefined;
   readonly expandable: boolean;
   readonly expanded: boolean;
+  /** Whether this node is the chart scope. */
+  readonly selected: boolean;
   readonly onToggle: () => void;
+  readonly onSelect: () => void;
+  /** Class name for the `<th>` (layout comes from the table). */
+  readonly className?: string | undefined;
 }
 
 /**
- * The row-header content: indentation, disclosure button (only for nodes with children),
- * initials avatar for advisers, and the name.
+ * The row header: indentation, a disclosure button (only for nodes with children), the
+ * adviser avatar, and a button with the name that makes the node the chart scope. The two actions are
+ * separate controls, so expanding never selects and selecting never expands.
  *
  * Leaf branches and advisers keep an empty chevron-sized space so their names line up with
  * expandable siblings. Channel rows have no chevron column in the design: their offset already
  * places the name under the adviser's name.
  *
- * Hierarchy reaches assistive technology through visually hidden text inside the row header
- * ("Anna Blackwood level 3 adviser, in Branch 1"), so it is read during table navigation. The disclosure
- * button also references that text as its description, so it is read when tabbing to it.
+ * Hierarchy reaches assistive technology through visually hidden text ("level 3 adviser, in
+ * Branch 1"). The header cell is labelled by the name plus that text, so table navigation reads
+ * "Anna Blackwood level 3 adviser, in Branch 1" and not the buttons' labels; both buttons use
+ * the text as their description.
  */
-export function RowName({ name, kind, level, parentName, expandable, expanded, onToggle }: RowNameProps) {
+export function RowName({
+  name,
+  kind,
+  level,
+  parentName,
+  expandable,
+  expanded,
+  selected,
+  onToggle,
+  onSelect,
+  className,
+}: RowNameProps) {
+  const nameId = useId();
   const contextId = useId();
-  const context = `level ${String(level)} ${KIND_LABELS[kind]}${parentName === undefined ? '' : `, in ${parentName}`}`;
-  const label = (
-    <>
-      {kind === 'employee' && <Avatar name={name} />}
-      <span className={styles['label']}>{name}</span>
-    </>
-  );
+  const context = `level ${String(level)} ${NODE_KIND_LABELS[kind]}${parentName === undefined ? '' : `, in ${parentName}`}`;
 
   return (
-    <div className={styles['name']} data-level={level}>
-      {expandable ? (
+    <th scope="row" className={className} aria-labelledby={`${nameId} ${contextId}`}>
+      <div className={styles['name']} data-level={level}>
+        {expandable ? (
+          <button
+            type="button"
+            className={styles['toggle']}
+            aria-expanded={expanded}
+            aria-labelledby={nameId}
+            aria-describedby={contextId}
+            onClick={onToggle}
+          >
+            <Chevron />
+          </button>
+        ) : (
+          kind !== 'channel' && <span className={styles['chevronSpace']} />
+        )}
+        {/* Decorative, so outside the button: the button's visible text is exactly the name. */}
+        {kind === 'employee' && <Avatar name={name} />}
         <button
           type="button"
-          className={styles['toggle']}
-          aria-expanded={expanded}
+          className={styles['select']}
+          aria-label={`Show ${name} in chart`}
+          aria-pressed={selected}
           aria-describedby={contextId}
-          onClick={onToggle}
+          onClick={onSelect}
         >
-          <Chevron />
-          {label}
+          <span id={nameId} className={styles['label']}>
+            {name}
+          </span>
         </button>
-      ) : (
-        <span className={styles['leaf']}>
-          {kind !== 'channel' && <span className={styles['chevronSpace']} />}
-          {label}
+        {/* Keeps the name and the context as separate words in copied text. */}{' '}
+        <span id={contextId} className="visually-hidden">
+          {context}
         </span>
-      )}
-      {/* The space keeps the name and the context as separate words in the accessible name. */}{' '}
-      <span id={contextId} className="visually-hidden">
-        {context}
-      </span>
-    </div>
+      </div>
+    </th>
   );
 }
 

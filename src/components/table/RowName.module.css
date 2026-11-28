@@ -12,6 +12,7 @@
 
   display: flex;
   align-items: center;
+  gap: var(--table-name-gap);
   padding-inline-start: var(--offset-1);
 }
 
@@ -27,15 +28,13 @@
   padding-inline-start: var(--offset-4);
 }
 
+/* Both buttons are larger than their visible content; the matching negative margin keeps the
+   content in place, and with the 8px gap the two targets touch without overlapping. */
 .toggle,
-.leaf {
+.select {
   display: inline-flex;
   align-items: center;
   gap: var(--table-name-gap);
-  min-width: 0;
-}
-
-.toggle {
   min-width: var(--table-toggle-min-target);
   min-height: var(--table-toggle-min-target);
   margin: calc(-1 * var(--toggle-inset));
@@ -50,7 +49,17 @@
   cursor: pointer;
 }
 
-.toggle:focus-visible {
+.toggle {
+  flex: none;
+}
+
+.select:hover .label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toggle:focus-visible,
+.select:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 0;
 }
