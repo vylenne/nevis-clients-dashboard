@@ -2,7 +2,7 @@
 
 A dashboard over the supplied client data: a stacked bar chart over time and a hierarchical monthly table (Company → Branch → Adviser → Acquisition channel), served by a Node.js REST API.
 
-> **Status: Phase 3 (hierarchy table).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows it in an accessible, expandable monthly table. The chart, final styling, assumptions and open questions are added in later phases.
+> **Status: Phase 5 (layout and styling).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows it in an accessible, expandable monthly table styled to the Figma specification. The chart, assumptions and open questions are added in later phases.
 
 ## Requirements
 
@@ -32,3 +32,9 @@ A dashboard over the supplied client data: a stacked bar chart over time and a h
 ## API
 
 `GET /api/clients` returns the supplied payload (`data/clients.json`) byte-for-byte as `application/json`. Other methods → `405`; unknown `/api/*` paths → JSON `404`.
+
+## Fonts
+
+Inter is self-hosted from [`@fontsource-variable/inter`](https://fontsource.org/fonts/inter); no font service is contacted at runtime. The build bundles a single file, the Latin upright subset with the optical-size axis: the body text uses Inter (optical size 14) and the page title uses Inter Display (optical size 32). Only weight 400 is used.
+
+Inter is licensed under the SIL Open Font License 1.1 (Copyright 2016 The Inter Project Authors). The build copies the licence to `dist/client/assets/Inter-OFL-LICENSE.txt`, next to the font file.

@@ -1,54 +1,70 @@
 .name {
-  --indent-step: 32px;
-  --chevron-size: 16px;
-  --gap: var(--space-2);
+  --offset-1: var(--table-row-offset-1);
+  --offset-2: var(--table-row-offset-2);
+  --offset-3: var(--table-row-offset-3);
+  /* Channel names line up with the adviser name above them (124px on desktop). */
+  --offset-4: calc(
+    var(--offset-3) + var(--table-chevron-size) + var(--table-name-gap) + var(--table-avatar-size) +
+      var(--table-name-gap)
+  );
+  /* The button is larger than the 16px chevron; the same negative margin keeps the chevron in place. */
+  --toggle-inset: calc((var(--table-toggle-min-target) - var(--table-chevron-size)) / 2);
 
   display: flex;
   align-items: center;
+  padding-inline-start: var(--offset-1);
 }
 
 .name[data-level='2'] {
-  padding-inline-start: var(--indent-step);
+  padding-inline-start: var(--offset-2);
 }
 
 .name[data-level='3'] {
-  padding-inline-start: calc(2 * var(--indent-step));
+  padding-inline-start: var(--offset-3);
 }
 
 .name[data-level='4'] {
-  padding-inline-start: calc(3 * var(--indent-step));
+  padding-inline-start: var(--offset-4);
 }
 
 .toggle,
 .leaf {
   display: inline-flex;
   align-items: center;
-  gap: var(--gap);
+  gap: var(--table-name-gap);
+  min-width: 0;
 }
 
 .toggle {
-  /* Negative margin keeps the label aligned with leaves while enlarging the hit area. */
-  margin: calc(-1 * var(--space-1));
-  padding: var(--space-1);
+  min-width: var(--table-toggle-min-target);
+  min-height: var(--table-toggle-min-target);
+  margin: calc(-1 * var(--toggle-inset));
+  padding: var(--toggle-inset);
   border: 0;
   border-radius: var(--radius-control);
   background: none;
   color: inherit;
   font: inherit;
+  font-variation-settings: inherit;
   text-align: start;
   cursor: pointer;
 }
 
 .toggle:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: 1px;
+  outline-offset: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .chevron,
 .chevronSpace {
   flex: none;
-  width: var(--chevron-size);
-  height: var(--chevron-size);
+  width: var(--table-chevron-size);
+  height: var(--table-chevron-size);
 }
 
 .chevron {
@@ -63,18 +79,20 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--table-avatar-size);
+  height: var(--table-avatar-size);
   border-radius: 50%;
-  background: var(--color-avatar);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  background: var(--color-avatar-fallback);
+  font-size: 9px;
+  line-height: 1;
 }
 
+/* Implementation decision for narrow screens: smaller offsets, same chevron, avatar and gaps. */
 @media (max-width: 600px) {
   .name {
-    --indent-step: 16px;
+    --offset-1: var(--space-2);
+    --offset-2: calc(var(--space-2) + var(--space-3));
+    --offset-3: calc(var(--space-2) + 2 * var(--space-3));
   }
 }
 

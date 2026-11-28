@@ -28,6 +28,11 @@ export function HierarchyTable({ caption, rows, onToggle }: HierarchyTableProps)
         <caption id={captionId} className="visually-hidden">
           {caption}
         </caption>
+        {/* Fixed name column; the month columns share the remaining width equally. */}
+        <colgroup>
+          <col className={styles['nameColumn']} />
+          <col span={MONTHS.length} />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" className={styles['nameHeader']}>

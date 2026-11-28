@@ -24,6 +24,10 @@ export interface RowNameProps {
  * The row-header content: indentation, disclosure button (only for nodes with children),
  * initials avatar for advisers, and the name.
  *
+ * Leaf branches and advisers keep an empty chevron-sized space so their names line up with
+ * expandable siblings. Channel rows have no chevron column in the design: their offset already
+ * places the name under the adviser's name.
+ *
  * Hierarchy reaches assistive technology through visually hidden text inside the row header
  * ("Anna Blackwood level 3 adviser, in Branch 1"), so it is read during table navigation. The disclosure
  * button also references that text as its description, so it is read when tabbing to it.
@@ -34,7 +38,7 @@ export function RowName({ name, kind, level, parentName, expandable, expanded, o
   const label = (
     <>
       {kind === 'employee' && <Avatar name={name} />}
-      <span>{name}</span>
+      <span className={styles['label']}>{name}</span>
     </>
   );
 
@@ -53,7 +57,7 @@ export function RowName({ name, kind, level, parentName, expandable, expanded, o
         </button>
       ) : (
         <span className={styles['leaf']}>
-          <span className={styles['chevronSpace']} />
+          {kind !== 'channel' && <span className={styles['chevronSpace']} />}
           {label}
         </span>
       )}

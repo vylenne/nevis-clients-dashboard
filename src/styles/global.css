@@ -7,9 +7,14 @@
 body {
   margin: 0;
   background: var(--color-page);
-  color: var(--color-text);
+  color: var(--color-content-primary);
   font-family: var(--font-family);
-  line-height: 1.4;
+  font-size: var(--font-body-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--font-body-line-height);
+  letter-spacing: 0;
+  font-variation-settings: 'opsz' var(--font-opsz-text);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* Content for assistive technology only. */

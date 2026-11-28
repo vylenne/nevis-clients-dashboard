@@ -46,3 +46,28 @@ test('keeps horizontal overflow inside the table at 375px', async ({ page }) => 
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBeLessThanOrEqual(0);
 });
+
+test('reaches the last month with pointer scrolling and keeps 24px disclosure targets at 375px', async ({ page }) => {
+  await page.goto('/');
+  const region = page.getByRole('region', { name: TABLE_NAME });
+  await expect(region).toBeVisible();
+  await page.getByRole('button', { name: 'Branch 1' }).click();
+  await page.getByRole('button', { name: 'Anna Blackwood' }).click();
+
+  for (const name of ['Company', 'Branch 1', 'Anna Blackwood']) {
+    const target = await page.getByRole('button', { name, exact: true }).boundingBox();
+    expect(target?.width, name).toBeGreaterThanOrEqual(24);
+    expect(target?.height, name).toBeGreaterThanOrEqual(24);
+  }
+
+  const lastMonth = page.getByRole('columnheader', { name: 'Jan 2025' });
+  await expect(lastMonth).not.toBeInViewport();
+  const box = await region.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(2000, 0);
+
+  await expect(lastMonth).toBeInViewport();
+  await expect(page.getByRole('rowheader', { name: /^New paid level 4 / })).toBeInViewport();
+});

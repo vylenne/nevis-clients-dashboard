@@ -1,3 +1,10 @@
+/* Registered so the hover tint can transition. */
+@property --row-tint {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
 .scroller {
   max-width: 100%;
   overflow-x: auto;
@@ -11,37 +18,61 @@
 }
 
 .table {
+  /* Desktop: the 264px name content sits between the company offset and the cell's end padding. */
+  --name-column-width: calc(
+    var(--table-row-offset-1) + var(--table-name-content-width) + var(--table-cell-padding-inline)
+  );
+  /* Month cells keep the 18px end padding that positions the right-aligned values. Their start
+     padding is only a minimum gap to the previous column, so it is smaller than in Figma: with
+     18px on both sides the twelve columns would not fit at 1440px. */
+  --month-padding-start: var(--space-1);
+  --month-padding-end: var(--table-cell-padding-inline);
+  --month-label-width: 67px; /* widest header label, "May 2024", measures 66.8px */
+  --month-min-width: calc(var(--month-label-width) + var(--month-padding-start) + var(--month-padding-end));
+
   width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+  min-width: calc(var(--name-column-width) + 12 * var(--month-min-width));
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.nameColumn {
+  width: var(--name-column-width);
 }
 
 /* Cell rules are all scoped under .table so later overrides share the same specificity. */
 .table th,
 .table td {
-  height: 56px;
-  padding: 0 var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  --row-tint: 0%;
+
+  height: var(--table-row-height);
+  padding: var(--table-cell-padding-block) var(--month-padding-end) var(--table-cell-padding-block)
+    var(--month-padding-start);
+  /* The hover colour composited onto the surface: the same result as the translucent design
+     colour, but opaque, so scrolled cells never show through the sticky column. */
+  background-color: color-mix(in srgb, var(--color-content-primary) var(--row-tint), var(--color-surface));
+  /* The divider is drawn inside the cell, so the 56px row height includes it. */
+  box-shadow: inset 0 -1px 0 var(--color-line);
+  vertical-align: middle;
   white-space: nowrap;
+  transition: --row-tint var(--duration-row-hover) var(--easing-row-hover);
 }
 
 .table tbody tr:last-child > * {
-  border-bottom: 0;
+  box-shadow: none;
 }
 
 .table .monthHeader {
-  color: var(--color-text-muted);
-  font-weight: 400;
+  color: var(--color-content-secondary);
+  font-weight: var(--font-weight-regular);
+  /* The header style specifies no tabular figures; proportional ones keep the labels narrower. */
+  font-variant-numeric: lining-nums proportional-nums;
   text-align: right;
 }
 
 .table .value {
   text-align: right;
-}
-
-.table .monthHeader:last-child,
-.table .value:last-child {
-  padding-inline-end: var(--space-4);
 }
 
 /* The name column stays visible while the months scroll horizontally. */
@@ -50,24 +81,37 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 224px;
-  padding-inline-start: var(--space-4);
-  background: var(--color-surface);
-  font-weight: 400;
+  padding-inline: 0 var(--table-cell-padding-inline);
+  font-weight: var(--font-weight-regular);
   text-align: left;
 }
 
 .table .row:hover > * {
-  background: var(--color-row-hover);
+  --row-tint: var(--opacity-row-hover);
 }
 
-/* Narrow screens: the sticky name column may wrap so that month columns stay visible. */
+/* Narrow screens: a narrower name column that may wrap, and tighter month padding. */
 @media (max-width: 600px) {
+  .table {
+    --name-column-width: 172px;
+    --month-padding-end: var(--space-3);
+  }
+
+  .table th,
+  .table td {
+    padding-block: var(--space-2);
+  }
+
   .table .nameHeader,
   .table .rowHeader {
-    width: 160px;
-    min-width: 0;
-    padding-inline: var(--space-3) var(--space-2);
+    padding-inline-end: var(--space-2);
     white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table th,
+  .table td {
+    transition: none;
   }
 }

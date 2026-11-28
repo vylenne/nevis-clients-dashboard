@@ -1,25 +1,66 @@
-/* Shared design tokens. Values are approximations from the design screenshots;
-   exact Figma tokens (colours, font, spacing) are applied in Phase 5. */
+/* Shared design tokens. Colours, typography, page layout, panels and table metrics come from the
+   Figma inspection supplied by the project owner; values marked "implementation" are not in the
+   design and were chosen for accessibility or narrow screens. */
 :root {
-  --color-page: #f7f4ee;
+  /* Colours */
+  --color-page: #f7f5ed;
   --color-surface: #ffffff;
-  --color-text: #1c1c1c;
-  --color-text-muted: #6b6b6b;
-  --color-border: #ece9e4;
-  --color-row-hover: #f4f4f4;
-  --color-avatar: #e4dfd6;
-  --color-focus: #5a3fd1;
+  --color-content-primary: #141413;
+  --color-content-secondary: #14141399; /* #141413 at 60% */
+  /* Row hover: #141413 at 8% (#14141314). Kept as an opacity so tables can composite it onto
+     their opaque surface. */
+  --opacity-row-hover: 8%;
+  --color-line: #14141314; /* Outline / Line solid: #141413 at 8% */
+  --color-avatar-fallback: var(--color-line); /* implementation: no photos supplied */
+  --color-focus: var(--color-content-primary); /* implementation */
 
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Typography. One variable font file: Inter at optical size 14, Inter Display at 32. */
+  --font-family: 'Inter Variable', system-ui, sans-serif;
+  --font-opsz-text: 14;
+  --font-opsz-display: 32;
+  --font-weight-regular: 400;
+  --font-title-size: 35px;
+  --font-title-line-height: 1.25;
+  --font-body-size: 14px;
+  --font-body-line-height: 20px;
 
+  /* Spacing scale */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
 
-  --radius-control: 4px;
-  --radius-panel: 12px;
+  /* Page layout */
+  --page-padding-block: 16px;
+  --page-padding-inline: 24px;
+  --page-stack-gap: 16px; /* title → chart, chart → table */
+
+  /* Panels */
+  --radius-panel: 8px;
+  --radius-control: 4px; /* implementation: focus ring and button corners */
+  --chart-padding-block: 16px;
+  --chart-padding-inline: 24px;
+  --chart-height: 430px; /* including padding, at the desktop reference viewport */
+
+  /* Table */
+  --table-row-height: 56px; /* includes the 1px bottom divider */
+  --table-cell-padding-block: 16px;
+  --table-cell-padding-inline: 18px;
+  --table-name-content-width: 264px;
+  --table-row-offset-1: 16px; /* company */
+  --table-row-offset-2: 44px; /* branch */
+  --table-row-offset-3: 72px; /* adviser */
+  /* Acquisition channel: 124px, which places the channel name exactly under the adviser's name
+     (adviser offset + chevron + gap + avatar + gap; see "Components 3" in the design references). */
+  --table-chevron-size: 16px;
+  --table-avatar-size: 20px;
+  --table-name-gap: 8px;
+  --table-toggle-min-target: 24px; /* implementation: WCAG 2.2 target size */
+
+  /* Motion */
+  --duration-row-hover: 300ms;
+  --easing-row-hover: ease-out;
 
   --focus-ring: 2px solid var(--color-focus);
 }

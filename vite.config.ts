@@ -1,10 +1,29 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 const API_DEV_ORIGIN = 'http://localhost:3000';
 
+/**
+ * The self-hosted Inter font is licensed under the SIL OFL 1.1, which asks redistributed copies
+ * to carry the licence. The font file only embeds the copyright and a licence URL, so the build
+ * ships the package's own licence text next to the assets.
+ */
+function interLicense(): Plugin {
+  return {
+    name: 'inter-license',
+    apply: 'build',
+    generateBundle() {
+      const licensePath = createRequire(import.meta.url).resolve('@fontsource-variable/inter/LICENSE');
+      this.emitFile({ type: 'asset', fileName: 'assets/Inter-OFL-LICENSE.txt', source: readFileSync(licensePath) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), interLicense()],
   server: {
     port: 5173,
     strictPort: true,
