@@ -71,6 +71,24 @@
   overflow: visible;
 }
 
+/* Adjacent segments meet without a seam: anti-aliased fractional edges would let the white
+   background blend into the boundary pixel. The rounded bar ends come from the clip path. */
+.segment {
+  shape-rendering: crispEdges;
+}
+
+.unsupported {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-content-primary);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line-height);
+  text-align: center;
+}
+
 .gridLine {
   stroke: var(--color-chart-grid);
   stroke-width: 1;

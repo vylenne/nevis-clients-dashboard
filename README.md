@@ -2,7 +2,7 @@
 
 A dashboard over the supplied client data: a stacked bar chart over time and a hierarchical monthly table (Company → Branch → Adviser → Acquisition channel), served by a Node.js REST API.
 
-> **Status: Phase 4 (stacked bar chart).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows a stacked bar chart and an accessible, expandable monthly table styled to the Figma specification. A final review (Phase 6) follows.
+> **Status: Phase 6 (integration and verification).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows a stacked bar chart and an accessible, expandable monthly table styled to the Figma specification. The final README (open questions, next steps) follows in Phase 7.
 
 ## Requirements
 
@@ -39,10 +39,13 @@ The product questions about the chart are still open with Nevis; these are the w
 
 - **Scope.** The chart shows the row selected in the table (Company by default). Its bars stack the selected node's *immediate children*: Company → branches, Branch 1 → advisers, Anna Blackwood → acquisition channels. A node without children (for example James Walker or a channel) is drawn as a single series of its own values.
 - **Selection vs expansion.** The chevron only expands or collapses; the row name is a separate button ("Show … in chart", `aria-pressed`) that only selects. If collapsing a row hides the selected node, the selection moves to the nearest visible ancestor (the collapsed row) and stays there when the row is reopened.
+- **Row clicks and motion.** As in the prototype, a click anywhere else on an expandable row also expands or collapses it; the difference is that clicking the name selects the chart scope instead, because selection and expansion are separate. Double clicks and clicks that finish a text selection are ignored, so values stay copyable. Expanding opens the child rows as one block: the table grows and the rows below slide down, uncovering the new rows from top to bottom; collapsing reverses it. Collapsing rows are inert and hidden from assistive technology from the first frame. The chevron rotates with the same timing (300 ms ease-out, provisional). With reduced motion, rows appear and disappear at once.
+- **Scope announcement.** A polite live region announces scope changes ("Chart updated: Anna Blackwood, 3 acquisition channels."), including the fallback after a collapse; loading and expansions that keep the scope announce nothing.
 - **Discrepancies.** Bars always stack the children's supplied values; nothing is corrected or re-summed into the data. When the selected node's own reported total differs from its children's sum, a dashed marker shows the reported total for that month and a note appears under the legend.
 - **Axis.** The value axis starts at 0 and is recalculated per scope from both the stacked totals and the reported totals (at most five whole-number intervals: Company 0–400, Branch 1 0–250, Anna 0–40).
 - **Colours.** Each node has one colour, by node ID, wherever it appears: its colour is chosen among its siblings, so it is the same in its parent's breakdown and in its own single-series chart (James Walker is peach in Branch 1's chart and on his own; Branch 2 is peach in Company's chart and on its own). Acquisition channels keep the Figma colours by name (Existing clients `#B29DF8`, New organic `#F4BEB4`, New paid `#A75E6E`); other nodes take the palette in source order among their siblings, extended with two muted colours (`#7FAFA6`, `#E2C07E`) and three spares. Colours never repeat within a chart; nodes that never share a chart may share a colour.
 - **No tooltip, non-interactive legend.** The values are also available to assistive technology as a visually hidden table inside the chart region, together with a text summary.
+- **Data contract.** Values are client counts. The API serves and the client accepts any finite number, but negative values cannot be stacked on a 0-based axis: for such a scope the chart says so instead of drawing bars, and the values stay in the table and the chart's data table. Discrepancies use exact equality (the data are integers).
 
 The chart is drawn with plain SVG and HTML (no chart library). On narrow screens the bars scroll inside the chart while the value axis stays visible.
 

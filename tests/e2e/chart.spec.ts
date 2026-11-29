@@ -1,6 +1,7 @@
 // Chart journeys against the production build and the real API: default company scope,
 // drill-down by row name (independent of expansion), hidden-selection fallback, discrepancy
 // markers, chart/table consistency and accessibility scans.
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -15,6 +16,21 @@ const selectRow = (page: Page, name: string) => page.getByRole('button', { name:
 const disclosure = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const bar = (page: Page, monthKey: string) => chart(page).locator(`[data-month="${monthKey}"]`);
 const yLabels = (page: Page) => chart(page).locator('[aria-hidden="true"] span');
+
+/** Waits until no expand/collapse motion is running (no inline transforms or height left). */
+async function waitForTableToSettle(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const region = document.querySelector<HTMLElement>('main > [role="region"]');
+        const moving = Array.from(document.querySelectorAll<HTMLElement>('main > [role="region"] td, main > [role="region"] th')).some(
+          (cell) => cell.style.transform !== '',
+        );
+        return region !== null && region.style.height === '' && !moving;
+      }),
+    )
+    .toBe(true);
+}
 
 async function box(locator: Locator) {
   const found = await locator.boundingBox();
@@ -127,6 +143,8 @@ test('has no automated accessibility violations for drilled-down chart scopes', 
   await disclosure(page, 'Branch 1').click();
   await selectRow(page, 'Anna Blackwood').click();
   await expect(legend(page)).toHaveText(['Existing clients', 'New organic', 'New paid']);
+  // Scan the settled page: mid-animation, moving rows overlap and contrast cannot be computed.
+  await waitForTableToSettle(page);
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.passes.map((rule) => rule.id)).toEqual(
@@ -135,4 +153,104 @@ test('has no automated accessibility violations for drilled-down chart scopes', 
   expect(results.violations.map((violation) => violation.id)).toStrictEqual([]);
   // Contrast is checked for every text node, including the axis labels.
   expect(results.incomplete.map((rule) => rule.id)).toStrictEqual([]);
+});
+
+interface RawNode {
+  readonly id: string;
+  readonly name: string;
+  readonly values: readonly number[];
+  readonly branches?: readonly RawNode[];
+  readonly employees?: readonly RawNode[];
+  readonly channels?: readonly RawNode[];
+}
+
+const rawChildren = (node: RawNode): readonly RawNode[] => node.branches ?? node.employees ?? node.channels ?? [];
+
+function rawNodes(node: RawNode): RawNode[] {
+  return [node, ...rawChildren(node).flatMap(rawNodes)];
+}
+
+/** The seven parent/children mismatches found in the data audit, written out independently. */
+const KNOWN_DISCREPANCIES = [
+  'Company May 2024 301',
+  'Branch 1 Aug 2024 214',
+  'Anna Blackwood May 2024 31',
+  'Anna Blackwood Jun 2024 32',
+  'Anna Blackwood Jul 2024 34',
+  'Anna Blackwood Aug 2024 38',
+  'Anna Blackwood Sep 2024 27',
+];
+const CANONICAL_CHANNEL_COLORS: Readonly<Record<string, string>> = {
+  'Existing clients': 'rgb(178, 157, 248)',
+  'New organic': 'rgb(244, 190, 180)',
+  'New paid': 'rgb(167, 94, 110)',
+};
+
+test('every node and month: the table matches the source and every chart scope matches its node', async ({ page }) => {
+  // The independently kept copy of the original payload (not the served file).
+  const source = JSON.parse(readFileSync('tests/fixtures/clients.expected.json', 'utf8')) as RawNode;
+  const nodes = rawNodes(source);
+  expect(nodes).toHaveLength(12);
+
+  await page.goto('/');
+  await disclosure(page, 'Branch 1').click();
+  await disclosure(page, 'Anna Blackwood').click();
+  const table = page.getByRole('table', { name: TABLE_NAME });
+  await expect(table.getByRole('rowheader')).toHaveCount(12);
+
+  const differing: string[] = [];
+  const colorOf = new Map<string, string>();
+  for (const node of nodes) {
+    // Table: the node's own values, exactly as supplied.
+    const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${node.name} level `) }) });
+    await expect(row.getByRole('cell')).toHaveText(node.values.map(String));
+
+    // Chart: immediate children, or the node itself when it has none.
+    await selectRow(page, node.name).click();
+    await expect(chart(page)).toHaveAccessibleName(`Clients per month: ${node.name}`);
+    const series = rawChildren(node).length > 0 ? rawChildren(node) : [node];
+    await expect(legend(page)).toHaveText(series.map((item) => item.name));
+
+    const dataRows = chart(page).getByRole('table').locator('tbody tr');
+    await expect(dataRows).toHaveCount(12);
+    for (let month = 0; month < 12; month += 1) {
+      const cells = await dataRows.nth(month).getByRole('cell').allTextContents();
+      const label = (await dataRows.nth(month).getByRole('rowheader').textContent()) ?? '';
+      const childValues = series.map((item) => item.values[month] ?? Number.NaN);
+      if (rawChildren(node).length === 0) {
+        expect(cells, `${node.name} ${label}`).toStrictEqual(childValues.map(String));
+        continue;
+      }
+      const sum = childValues.reduce((total, value) => total + value, 0);
+      const reported = node.values[month] ?? Number.NaN;
+      const differs = sum !== reported;
+      expect(cells, `${node.name} ${label}`).toStrictEqual([
+        ...childValues.map(String),
+        String(sum),
+        differs ? `${String(reported)} (differs)` : String(reported),
+      ]);
+      if (differs) differing.push(`${node.name} ${label} ${String(reported)}`);
+    }
+
+    // One marker per differing month, at the table's (reported) value.
+    const markers = await chart(page).locator('[data-reported]').evaluateAll((items) => items.map((item) => item.getAttribute('data-reported')));
+    expect(markers).toStrictEqual(differing.filter((entry) => entry.startsWith(`${node.name} `)).map((entry) => entry.split(' ').at(-1)));
+
+    // The axis covers both the stacked totals and the reported totals.
+    const top = Number((await yLabels(page).last().textContent()) ?? Number.NaN);
+    const stacked = node.values.map((_, month) => series.reduce((total, item) => total + (item.values[month] ?? 0), 0));
+    expect(top).toBeGreaterThanOrEqual(Math.max(...stacked, ...node.values));
+
+    // Each node keeps one colour in every chart; channels keep the Figma colours.
+    const swatches = await legend(page).locator('span').evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor));
+    series.forEach((item, index) => {
+      const color = swatches[index] ?? '';
+      expect(colorOf.get(item.id) ?? color, `${item.name} in ${node.name}`).toBe(color);
+      colorOf.set(item.id, color);
+      const canonical = CANONICAL_CHANNEL_COLORS[item.name];
+      if (canonical !== undefined) expect(color, item.name).toBe(canonical);
+    });
+  }
+
+  expect(differing).toStrictEqual(KNOWN_DISCREPANCIES);
 });

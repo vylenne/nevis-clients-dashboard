@@ -29,7 +29,8 @@ test('recovers from a failed request via keyboard retry', async ({ page }) => {
   await expect(
     page.getByRole('table', { name: 'Clients per month by company, branch, adviser and acquisition channel' }),
   ).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Client data loaded.');
+  // The request status region comes first; the chart's scope-change region follows.
+  await expect(page.getByRole('status').first()).toHaveText('Client data loaded.');
   await expect(alert).toHaveCount(0);
   await expect(heading).toBeFocused();
   expect(intercepted).toBe(1);

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { describeChart, type ChartModel, type ChartMonth } from '../../domain/chartModel';
+import { describeChart, NEGATIVE_VALUES_MESSAGE, type ChartModel, type ChartMonth } from '../../domain/chartModel';
 import { ChartDataTable } from './ChartDataTable';
 import { ChartLegend } from './ChartLegend';
 import styles from './ClientsChart.module.css';
@@ -32,7 +32,7 @@ export function ClientsChart({ model }: ClientsChartProps) {
   const slot = SLOT_PERCENT / model.months.length;
   const barWidth = slot * BAR_WIDTH_RATIO;
   const toY = (value: number) => (1 - value / model.axis.max) * 100;
-  const hasDifferences = model.differingMonths.length > 0;
+  const hasDifferences = model.differingMonths.length > 0 && !model.hasNegativeValues;
 
   return (
     <figure className={styles['chart']} aria-labelledby={captionId}>
@@ -49,45 +49,49 @@ export function ClientsChart({ model }: ClientsChartProps) {
         aria-describedby={summaryId}
         tabIndex={0}
       >
-        <div className={styles['canvas']} aria-hidden="true">
-          <div className={styles['yAxis']}>
-            <div className={styles['yTicks']}>
-              {model.axis.ticks.map((tick) => (
-                <span key={tick} className={styles['yTick']} style={{ top: `${String(toY(tick))}%` }}>
-                  {tick}
-                </span>
-              ))}
+        {model.hasNegativeValues ? (
+          <p className={styles['unsupported']}>{NEGATIVE_VALUES_MESSAGE}</p>
+        ) : (
+          <div className={styles['canvas']} aria-hidden="true">
+            <div className={styles['yAxis']}>
+              <div className={styles['yTicks']}>
+                {model.axis.ticks.map((tick) => (
+                  <span key={tick} className={styles['yTick']} style={{ top: `${String(toY(tick))}%` }}>
+                    {tick}
+                  </span>
+                ))}
+              </div>
             </div>
+            <svg className={styles['plot']} width="100%" height="100%" focusable="false">
+              {model.axis.ticks.map((tick) => (
+                <line
+                  key={tick}
+                  className={styles['gridLine']}
+                  x1="0"
+                  x2="100%"
+                  y1={`${String(toY(tick))}%`}
+                  y2={`${String(toY(tick))}%`}
+                />
+              ))}
+              {model.months.map((month) => (
+                <Bar
+                  key={month.key}
+                  month={month}
+                  colors={model.series.map((series) => series.color)}
+                  x={month.index * slot + (slot - barWidth) / 2}
+                  width={barWidth}
+                  toY={toY}
+                  clipId={`${clipPrefix}-bar-${String(month.index)}`}
+                />
+              ))}
+            </svg>
+            <ol className={styles['xLabels']}>
+              {model.months.map((month) => (
+                <li key={month.key}>{month.label}</li>
+              ))}
+            </ol>
           </div>
-          <svg className={styles['plot']} width="100%" height="100%" focusable="false">
-            {model.axis.ticks.map((tick) => (
-              <line
-                key={tick}
-                className={styles['gridLine']}
-                x1="0"
-                x2="100%"
-                y1={`${String(toY(tick))}%`}
-                y2={`${String(toY(tick))}%`}
-              />
-            ))}
-            {model.months.map((month) => (
-              <Bar
-                key={month.key}
-                month={month}
-                colors={model.series.map((series) => series.color)}
-                x={month.index * slot + (slot - barWidth) / 2}
-                width={barWidth}
-                toY={toY}
-                clipId={`${clipPrefix}-bar-${String(month.index)}`}
-              />
-            ))}
-          </svg>
-          <ol className={styles['xLabels']}>
-            {model.months.map((month) => (
-              <li key={month.key}>{month.label}</li>
-            ))}
-          </ol>
-        </div>
+        )}
         <ChartDataTable model={model} />
       </div>
       <ChartLegend series={model.series} />
@@ -129,6 +133,7 @@ function Bar({ month, colors, x, width, toY, clipId }: BarProps) {
           segment.value > 0 ? (
             <rect
               key={segment.seriesKey}
+              className={styles['segment']}
               data-series={segment.seriesKey}
               x={pct(x)}
               y={pct(toY(segment.start + segment.value))}

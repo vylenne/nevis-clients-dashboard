@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { okResponse } from '../../../tests/helpers/controllableFetch';
@@ -50,6 +50,15 @@ function valuesOf(table: HTMLElement, name: string): string[] {
   return within(row)
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
+}
+
+/** The visible row whose header is for the node called `name`. */
+function rowOf(table: HTMLElement, name: string): HTMLElement {
+  const row = within(table)
+    .getAllByRole('row')
+    .find((candidate) => within(candidate).queryByRole('rowheader', { name: (header) => header.startsWith(`${name} level `) }) !== null);
+  if (row === undefined) throw new Error(`No visible row for ${name}`);
+  return row;
 }
 
 function disclosure(name: string) {
@@ -290,6 +299,55 @@ describe('HierarchyTable in the dashboard', () => {
 
     expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
     expect(selectButton('Anna Blackwood')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('toggles an expandable row from a click on its non-interactive area, independently of selection', async () => {
+    const { user, table } = await renderLoadedTable();
+    const firstValueOf = (name: string) => {
+      const cell = within(rowOf(table, name)).getAllByRole('cell')[0];
+      if (cell === undefined) throw new Error(`No cells for ${name}`);
+      return cell;
+    };
+
+    await user.click(firstValueOf('Branch 1'));
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'true');
+    expect(selectButton('Company')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(firstValueOf('Branch 1'));
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'false');
+
+    // The chevron toggles exactly once; the name only selects.
+    await user.click(disclosure('Branch 1'));
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'true');
+    await user.click(selectButton('Branch 1'));
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'true');
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
+
+    // Leaf rows have nothing to expand.
+    const before = rowHeaders(table);
+    await user.click(firstValueOf('Branch 2'));
+    expect(rowHeaders(table)).toStrictEqual(before);
+    expect(selectButton('Branch 1')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('does not toggle a row when the click ends a text selection or is part of a double click', async () => {
+    const { table } = await renderLoadedTable();
+    const cell = within(rowOf(table, 'Branch 1')).getAllByRole('cell')[3];
+    if (cell === undefined) throw new Error('No cell');
+
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+    fireEvent.click(cell, { button: 0, detail: 1 });
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getSelection()?.toString()).toBe('156');
+
+    document.getSelection()?.removeAllRanges();
+    fireEvent.click(cell, { button: 0, detail: 2 });
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(cell, { button: 0, detail: 1 });
+    expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('places the table in a named, keyboard-focusable scroll region', async () => {

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ClientsLoadErrorKind } from '../../api/fetchClients';
 import { useClients, type ClientsState } from '../../api/useClients';
-import { buildChartModel } from '../../domain/chartModel';
+import { announceChartScope, buildChartModel } from '../../domain/chartModel';
 import { selectionAfterToggle, visibleSelection } from '../../domain/selection';
 import type { ClientNode } from '../../domain/tree';
 import { visibleRows } from '../../domain/visibleRows';
@@ -77,27 +77,47 @@ interface ClientsViewProps {
   readonly onSelect: (id: string | undefined) => void;
 }
 
-/** Chart and table for the loaded tree. The chart scope is always a visible row. */
+/**
+ * Chart and table for the loaded tree. The chart scope is always a visible row. Scope changes
+ * (a new selection, or the fallback when a collapse hides the selection) are announced once
+ * through a persistent polite live region; the initial load and expansions that keep the scope
+ * announce nothing here.
+ */
 function ClientsView({ root, expansion, selectedId, onSelect }: ClientsViewProps) {
+  const [announcement, setAnnouncement] = useState('');
   const scope = visibleSelection(root, selectedId, expansion.isExpanded);
+
+  const announceIfChanged = (nextScope: ClientNode) => {
+    if (nextScope.id !== scope.id) setAnnouncement(announceChartScope(buildChartModel(root, nextScope)));
+  };
 
   const handleToggle = (node: ClientNode) => {
     // Collapsing a row that hides the selection moves the selection up for good.
-    onSelect(selectionAfterToggle(root, selectedId, node, expansion.isExpanded));
+    const nextSelectedId = selectionAfterToggle(root, selectedId, node, expansion.isExpanded);
+    const isExpandedAfter = (candidate: ClientNode) =>
+      candidate.id === node.id ? !expansion.isExpanded(node) : expansion.isExpanded(candidate);
+    announceIfChanged(visibleSelection(root, nextSelectedId, isExpandedAfter));
+    onSelect(nextSelectedId);
     expansion.toggle(node);
+  };
+
+  const handleSelect = (node: ClientNode) => {
+    announceIfChanged(node);
+    onSelect(node.id);
   };
 
   return (
     <>
+      <p role="status" className="visually-hidden">
+        {announcement}
+      </p>
       <ClientsChart model={buildChartModel(root, scope)} />
       <HierarchyTable
         caption={TABLE_CAPTION}
         rows={visibleRows(root, expansion.isExpanded)}
         selectedId={scope.id}
         onToggle={handleToggle}
-        onSelect={(node) => {
-          onSelect(node.id);
-        }}
+        onSelect={handleSelect}
       />
     </>
   );

@@ -77,7 +77,7 @@
 }
 
 .chevron {
-  transition: transform 120ms ease-out;
+  transition: transform var(--duration-disclosure) var(--easing-disclosure);
 }
 
 .toggle[aria-expanded='true'] .chevron {

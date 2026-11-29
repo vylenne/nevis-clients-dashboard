@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deepFreeze } from '../../tests/helpers/fixtures';
 import { nodeNamed, originalTree } from '../../tests/helpers/tree';
-import { buildChartModel, describeChart, type ChartModel } from './chartModel';
+import { announceChartScope, buildChartModel, describeChart, NEGATIVE_VALUES_MESSAGE, type ChartModel } from './chartModel';
 import type { ClientNode } from './tree';
 
 const MONTH_LABELS = [
@@ -172,14 +172,44 @@ describe('series colours across scopes', () => {
   });
 });
 
+describe('negative values', () => {
+  const values = (first: number) => [first, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] as const;
+
+  it('are flagged rather than drawn or dropped, whether in a series or the reported total', () => {
+    expect(modelFor('Company').hasNegativeValues).toBe(false);
+
+    const negativeChild: ClientNode = {
+      id: 'p', name: 'Parent', kind: 'employee', values: values(5),
+      children: [{ id: 'c', name: 'New paid', kind: 'channel', values: values(-2) }],
+    };
+    const model = buildChartModel(negativeChild, negativeChild);
+    expect(model.hasNegativeValues).toBe(true);
+    // The value itself is kept as supplied.
+    expect(model.months[0]?.segments[0]?.value).toBe(-2);
+    expect(describeChart(model)).toBe(`Parent, Feb 2024 to Jan 2025. ${NEGATIVE_VALUES_MESSAGE}`);
+
+    const negativeTotal: ClientNode = { id: 'n', name: 'Negative', kind: 'branch', values: values(-1) };
+    expect(buildChartModel(negativeTotal, negativeTotal).hasNegativeValues).toBe(true);
+  });
+});
+
+describe('announceChartScope', () => {
+  it('names the new scope and what its bars show', () => {
+    expect(announceChartScope(modelFor('Company'))).toBe('Chart updated: Company, 3 branches.');
+    expect(announceChartScope(modelFor('Branch 1'))).toBe('Chart updated: Branch 1, 5 advisers.');
+    expect(announceChartScope(modelFor('Anna Blackwood'))).toBe('Chart updated: Anna Blackwood, 3 acquisition channels.');
+    expect(announceChartScope(modelFor('Branch 2'))).toBe('Chart updated: Branch 2, its own monthly values.');
+  });
+});
+
 describe('describeChart', () => {
   it('summarises scope, series, period and discrepancies', () => {
     expect(describeChart(modelFor('Company'))).toBe(
-      'Stacked bars for Company by branch, Feb 2024 to Jan 2025: Branch 1, Branch 2, Branch 3. ' +
+      'Stacked bars for Company by branch, Feb 2024 to Jan 2025, from bottom to top in legend order: Branch 1, Branch 2, Branch 3. ' +
         'Reported totals differ from the breakdown in 1 month: May 2024.',
     );
     expect(describeChart(modelFor('Anna Blackwood'))).toBe(
-      'Stacked bars for Anna Blackwood by acquisition channel, Feb 2024 to Jan 2025: Existing clients, New organic, New paid. ' +
+      'Stacked bars for Anna Blackwood by acquisition channel, Feb 2024 to Jan 2025, from bottom to top in legend order: Existing clients, New organic, New paid. ' +
         'Reported totals differ from the breakdown in 5 months: May 2024, Jun 2024, Jul 2024, Aug 2024, Sep 2024.',
     );
     expect(describeChart(modelFor('James Walker'))).toBe(
@@ -196,7 +226,7 @@ describe('describeChart', () => {
       children: [{ id: 'c', name: 'Child', kind: 'employee', values: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] }],
     };
     expect(describeChart(buildChartModel(matching, matching))).toBe(
-      'Stacked bars for Parent by adviser, Feb 2024 to Jan 2025: Child. The breakdown matches the reported totals in every month.',
+      'Stacked bars for Parent by adviser, Feb 2024 to Jan 2025, from bottom to top in legend order: Child. The breakdown matches the reported totals in every month.',
     );
   });
 });

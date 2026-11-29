@@ -2,8 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { okResponse } from '../../../tests/helpers/controllableFetch';
+import { buildChartModel, NEGATIVE_VALUES_MESSAGE } from '../../domain/chartModel';
+import type { ClientNode } from '../../domain/tree';
 import { Dashboard } from '../dashboard/Dashboard';
-import { DISCREPANCY_NOTE } from './ClientsChart';
+import { ClientsChart, DISCREPANCY_NOTE } from './ClientsChart';
 
 /** The real dashboard with the original payload, once the chart is shown. */
 async function renderDashboard() {
@@ -42,6 +44,13 @@ function chartDataRow(month: string): string[] {
     .map((cell) => cell.textContent);
 }
 
+/** The chart's scope-change live region (after the request status region). */
+function chartAnnouncement(): HTMLElement {
+  const region = screen.getAllByRole('status')[1];
+  if (region === undefined) throw new Error('No chart status region');
+  return region;
+}
+
 const select = (name: string) => screen.getByRole('button', { name: `Show ${name} in chart` });
 const disclosure = (name: string) => screen.getByRole('button', { name });
 
@@ -53,7 +62,7 @@ describe('ClientsChart in the dashboard', () => {
     expect(legendItems()).toStrictEqual(['Branch 1', 'Branch 2', 'Branch 3']);
     expect(
       within(chart()).getByText(
-        'Stacked bars for Company by branch, Feb 2024 to Jan 2025: Branch 1, Branch 2, Branch 3. ' +
+        'Stacked bars for Company by branch, Feb 2024 to Jan 2025, from bottom to top in legend order: Branch 1, Branch 2, Branch 3. ' +
           'Reported totals differ from the breakdown in 1 month: May 2024.',
       ),
     ).toBeInTheDocument();
@@ -121,6 +130,34 @@ describe('ClientsChart in the dashboard', () => {
     expect(chart()).toHaveAccessibleName('Clients per month: Branch 1');
   });
 
+  it('announces scope changes once, including the fallback, and stays quiet otherwise', async () => {
+    const user = await renderDashboard();
+    const region = chartAnnouncement();
+    expect(region).toBeEmptyDOMElement();
+
+    // Expanding does not change the scope: nothing to announce.
+    await user.click(disclosure('Branch 1'));
+    expect(region).toBeEmptyDOMElement();
+
+    await user.click(select('Anna Blackwood'));
+    expect(region).toHaveTextContent('Chart updated: Anna Blackwood, 3 acquisition channels.');
+
+    // Re-selecting the current scope, or expanding/collapsing Anna, keeps the scope.
+    await user.click(select('Anna Blackwood'));
+    await user.click(disclosure('Anna Blackwood'));
+    await user.click(disclosure('Anna Blackwood'));
+    expect(region).toHaveTextContent('Chart updated: Anna Blackwood, 3 acquisition channels.');
+
+    // Collapsing Branch 1 hides Anna: the fallback is announced.
+    await user.click(disclosure('Branch 1'));
+    expect(region).toHaveTextContent('Chart updated: Branch 1, 5 advisers.');
+    // The same persistent element throughout.
+    expect(chartAnnouncement()).toBe(region);
+
+    await user.click(select('Branch 2'));
+    expect(region).toHaveTextContent('Chart updated: Branch 2, its own monthly values.');
+  });
+
   it('keeps the drawing out of the accessibility tree and offers no tooltip or legend controls', async () => {
     const user = await renderDashboard();
     const drawing = chart().querySelector('svg');
@@ -134,5 +171,20 @@ describe('ClientsChart in the dashboard', () => {
     if (bar === null) throw new Error('No bar segment');
     await user.hover(bar);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+});
+
+describe('ClientsChart with negative values', () => {
+  it('says the values cannot be drawn instead of dropping them, and keeps them in the data table', () => {
+    const values = [-3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] as const;
+    const node: ClientNode = { id: 'n', name: 'Negative', kind: 'branch', values };
+
+    render(<ClientsChart model={buildChartModel(node, node)} />);
+
+    expect(screen.getByText(NEGATIVE_VALUES_MESSAGE)).toBeVisible();
+    expect(document.querySelectorAll('rect[data-series]')).toHaveLength(0);
+    expect(screen.queryByText(DISCREPANCY_NOTE)).not.toBeInTheDocument();
+    const feb = within(screen.getByRole('table')).getByRole('rowheader', { name: 'Feb 2024' }).closest('tr');
+    expect(feb).toHaveTextContent('-3');
   });
 });

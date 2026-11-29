@@ -40,6 +40,12 @@ export interface ChartModel {
   readonly series: readonly ChartSeries[];
   readonly months: readonly ChartMonth[];
   readonly differingMonths: readonly string[];
+  /**
+   * True when a shown series or the reported total has a negative value. Values are client
+   * counts and the parser accepts any finite number, but negative values cannot be stacked on a
+   * 0-based axis, so the chart says so instead of drawing (or silently dropping) them.
+   */
+  readonly hasNegativeValues: boolean;
   readonly axis: ValueAxis;
 }
 
@@ -83,6 +89,7 @@ export function buildChartModel(root: ClientNode, scope: ClientNode): ChartModel
   });
 
   const dataMax = Math.max(0, ...months.flatMap((month) => [month.stackedTotal, month.reportedTotal]));
+  const hasNegativeValues = [scope, ...seriesNodes].some((node) => node.values.some((value) => value < 0));
 
   return {
     scope: { id: scope.id, name: scope.name, kind: scope.kind },
@@ -90,6 +97,7 @@ export function buildChartModel(root: ClientNode, scope: ClientNode): ChartModel
     series,
     months,
     differingMonths: months.filter((month) => month.differs).map((month) => month.label),
+    hasNegativeValues,
     axis: valueAxis(dataMax),
   };
 }
@@ -97,16 +105,37 @@ export function buildChartModel(root: ClientNode, scope: ClientNode): ChartModel
 const FIRST_MONTH = MONTHS[0].label;
 const LAST_MONTH = MONTHS[11].label;
 
-/** A short text alternative for the chart: scope, series, period and any discrepancies. */
+/** Plural labels for counts in announcements ("3 acquisition channels"). */
+const NODE_KIND_PLURALS: Readonly<Record<NodeKind, string>> = {
+  company: 'companies',
+  branch: 'branches',
+  employee: 'advisers',
+  channel: 'acquisition channels',
+};
+
+/** Message when values cannot be drawn; the values remain in the data table and the main table. */
+export const NEGATIVE_VALUES_MESSAGE =
+  'This chart cannot show negative values, so no bars are drawn. The values are listed in the table.';
+
+/** A short text alternative for the chart: scope, series and stack order, period, discrepancies. */
 export function describeChart(model: ChartModel): string {
   const period = `${FIRST_MONTH} to ${LAST_MONTH}`;
+  if (model.hasNegativeValues) return `${model.scope.name}, ${period}. ${NEGATIVE_VALUES_MESSAGE}`;
   if (model.breakdownKind === undefined) {
     return `${model.scope.name} has no breakdown, so each bar shows its own monthly total, ${period}.`;
   }
 
   const seriesNames = model.series.map((item) => item.name).join(', ');
-  const stacked = `Stacked bars for ${model.scope.name} by ${NODE_KIND_LABELS[model.breakdownKind]}, ${period}: ${seriesNames}.`;
+  const stacked = `Stacked bars for ${model.scope.name} by ${NODE_KIND_LABELS[model.breakdownKind]}, ${period}, from bottom to top in legend order: ${seriesNames}.`;
   const count = model.differingMonths.length;
   if (count === 0) return `${stacked} The breakdown matches the reported totals in every month.`;
   return `${stacked} Reported totals differ from the breakdown in ${String(count)} ${count === 1 ? 'month' : 'months'}: ${model.differingMonths.join(', ')}.`;
+}
+
+/** Polite announcement when the chart switches to a new scope ("Chart updated: Anna Blackwood, 3 acquisition channels."). */
+export function announceChartScope(model: ChartModel): string {
+  const { breakdownKind, series, scope } = model;
+  if (breakdownKind === undefined) return `Chart updated: ${scope.name}, its own monthly values.`;
+  const kind = series.length === 1 ? NODE_KIND_LABELS[breakdownKind] : NODE_KIND_PLURALS[breakdownKind];
+  return `Chart updated: ${scope.name}, ${String(series.length)} ${kind}.`;
 }

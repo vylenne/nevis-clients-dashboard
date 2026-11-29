@@ -86,20 +86,10 @@
   text-align: left;
 }
 
-/* Selected chart scope: a lighter tint and a bar at the row's leading edge (the select button
-   also exposes the state as aria-pressed). Hover keeps the stronger design tint. */
+/* Selected chart scope: a persistent, lighter tint (the select button exposes the state as
+   aria-pressed). Hover keeps the stronger design tint; keyboard focus has its own ring. */
 .table .row[data-selected] > * {
   --row-tint: var(--opacity-row-selected);
-}
-
-.table .row[data-selected] > .rowHeader::before {
-  position: absolute;
-  inset-block: var(--space-3);
-  left: 0;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--color-content-primary);
-  content: '';
 }
 
 .table .row:hover > * {

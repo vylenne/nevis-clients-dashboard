@@ -29,7 +29,8 @@ test('serves the production client bundle, which loads the client data from the 
   const table = page.getByRole('table', { name: TABLE_NAME });
   await expect(table).toBeVisible();
   await expect(table.getByRole('rowheader', { name: /^Company level 1 company$/ })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Client data loaded.');
+  // The request status region comes first; the chart's scope-change region follows.
+  await expect(page.getByRole('status').first()).toHaveText('Client data loaded.');
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(pageErrors).toStrictEqual([]);
 });

@@ -38,9 +38,12 @@ describe('Dashboard request states', () => {
 
     expect(await findTable()).toBeVisible();
     expect(heading()).toBeVisible();
-    // Announced once through the persistent live region; the table itself is the visual cue.
-    expect(screen.getAllByRole('status')).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Client data loaded.');
+    // Announced once through the request's persistent live region; the table itself is the
+    // visual cue. The chart's scope-change region (second) stays silent on load.
+    const [requestStatus, chartStatus] = screen.getAllByRole('status');
+    expect(screen.getAllByRole('status')).toHaveLength(2);
+    expect(requestStatus).toHaveTextContent('Client data loaded.');
+    expect(chartStatus).toBeEmptyDOMElement();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
@@ -109,7 +112,8 @@ describe('Dashboard request states', () => {
 
     expect(await findTable()).toBeVisible();
     expect(heading()).toHaveFocus();
-    expect(screen.getByRole('status')).toBe(statusRegion);
+    // Still the same request status region (the chart's own region is added after it).
+    expect(screen.getAllByRole('status')[0]).toBe(statusRegion);
   });
 
   it('shows the error again when the retry also fails', async () => {

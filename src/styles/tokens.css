@@ -70,6 +70,8 @@
   /* Motion */
   --duration-row-hover: 300ms;
   --easing-row-hover: ease-out;
+  --duration-disclosure: 300ms; /* provisional, from the prototype: chevron and row reveal */
+  --easing-disclosure: ease-out;
 
   --focus-ring: 2px solid var(--color-focus);
 }
