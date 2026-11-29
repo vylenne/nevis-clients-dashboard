@@ -1,6 +1,6 @@
-/* Shared design tokens. Colours, typography, page layout, panels and table metrics come from the
-   Figma inspection supplied by the project owner; values marked "implementation" are not in the
-   design and were chosen for accessibility or narrow screens. */
+/* Shared design tokens. Colours, typography, page layout, panels and table metrics are the values
+   inspected in the Figma design; values marked "implementation" are not in the design and were
+   chosen for accessibility or narrow screens. */
 :root {
   /* Colours */
   --color-page: #f7f5ed;

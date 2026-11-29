@@ -1,56 +1,125 @@
 # Nevis Clients Dashboard
 
-A dashboard over the supplied client data: a stacked bar chart over time and a hierarchical monthly table (Company → Branch → Adviser → Acquisition channel), served by a Node.js REST API.
+A stacked bar chart and an expandable monthly table (Company → Branch → Adviser → Channel) showing how the client book develops over twelve months, served by a small Node.js REST API.
 
-> **Status: Phase 6 (integration and verification).** The API serves the supplied payload; the client fetches, validates and maps it with loading, error and retry states, and shows a stacked bar chart and an accessible, expandable monthly table styled to the Figma specification. The final README (open questions, next steps) follows in Phase 7.
+## Getting started
 
-## Requirements
+Requires Node.js 22.16.0 (`.nvmrc`; `^22.13.0` is supported) and npm 10.
 
-- Node.js **22.16.0** (see `.nvmrc`) and npm 10. `engines` allows `^22.13.0`: within the Node 22 line, jsdom 29 (used for component tests) and `eslint-visitor-keys` 5 (a typescript-eslint dependency) require 22.13 or newer. ESLint 9 itself needs only Node 21.1+, and Vite 8 and Vitest 5 need 22.12+.
+```bash
+nvm use
+npm ci
+npm run dev      # http://localhost:5173, API on port 3000
+```
 
-## Commands
+Production (one Node server for the client and the API):
 
-| Command | What it does |
-|---|---|
-| `npm ci` | Install exact dependency versions from `package-lock.json` |
-| `npm run dev` | Vite dev server on http://localhost:5173 plus the API on http://localhost:3000 (Vite proxies `/api`) |
-| `npm run typecheck` | Strict TypeScript checks for the app, the server, tests and config files |
-| `npm run lint` | ESLint (type-aware, React hooks, jsx-a11y) |
-| `npm test` | Unit, API and component tests (Vitest; `*.test.ts` run in Node, `*.test.tsx` in jsdom) |
-| `npm run build` | Typecheck, then build the client (`dist/client`) and the server (`dist/server`) |
-| `npm start` | Production server on http://localhost:3000 (API + built client). `PORT` is optional |
-| `npx playwright install chromium` | One-time browser download for E2E tests |
-| `npm run test:e2e` | Builds and starts the production server on port 4317, then runs Playwright |
-| `npm run verify` | Lint, unit/API tests and production E2E |
+```bash
+npm run build
+npm start        # http://localhost:3000 (set PORT to change it)
+```
 
-## Ports
+`GET /api/clients` (and `HEAD`) returns `data/clients.json` byte for byte. Other methods return `405`, and unknown `/api/*` paths return a JSON `404`.
 
-- **Development:** use port 3000 for the API. The Vite proxy in `vite.config.ts` targets `http://localhost:3000`, so don't set `PORT` for `npm run dev`; the proxy would no longer reach the API. Vite itself uses port 5173 and fails rather than switching ports if it is taken.
-- **Production:** `npm start` listens on `PORT`, or 3000 if `PORT` is unset. No other environment variables are needed.
-- **E2E:** Playwright starts the production server with `PORT=4317`, so it never reuses a running dev server.
+## Testing
 
-## API
+```bash
+npm test                          # Vitest: unit, API, component
+npx playwright install chromium   # once, before E2E
+npm run test:e2e                  # Playwright on a fresh production build
+npm run verify                    # lint, Vitest, typecheck + build, Playwright
+```
 
-`GET /api/clients` returns the supplied payload (`data/clients.json`) byte-for-byte as `application/json`. Other methods → `405`; unknown `/api/*` paths → JSON `404`.
+CI runs `npm run verify` on every push and pull request. Tests cover the API payload, chart mapping (including an end-to-end pass over every node and month), expansion and selection, the request lifecycle, axe scans and the 375px layout.
 
-## Chart behaviour and assumptions
+## Architecture
 
-The product questions about the chart are still open with Nevis; these are the working assumptions, agreed with the project owner:
+```
+data/clients.json ─► Express API ─► fetch + runtime validation ─► domain tree
+                                                                    │
+            Dashboard: request, expansion and selection state ◄─────┘
+                 │                              │
+   buildChartModel ─► ClientsChart     visibleRows ─► HierarchyTable
+```
 
-- **Scope.** The chart shows the row selected in the table (Company by default). Its bars stack the selected node's *immediate children*: Company → branches, Branch 1 → advisers, Anna Blackwood → acquisition channels. A node without children (for example James Walker or a channel) is drawn as a single series of its own values.
-- **Selection vs expansion.** The chevron only expands or collapses; the row name is a separate button ("Show … in chart", `aria-pressed`) that only selects. If collapsing a row hides the selected node, the selection moves to the nearest visible ancestor (the collapsed row) and stays there when the row is reopened.
-- **Row clicks and motion.** As in the prototype, a click anywhere else on an expandable row also expands or collapses it; the difference is that clicking the name selects the chart scope instead, because selection and expansion are separate. Double clicks and clicks that finish a text selection are ignored, so values stay copyable. Expanding opens the child rows as one block: the table grows and the rows below slide down, uncovering the new rows from top to bottom; collapsing reverses it. Collapsing rows are inert and hidden from assistive technology from the first frame. The chevron rotates with the same timing (300 ms ease-out, provisional). With reduced motion, rows appear and disappear at once.
-- **Scope announcement.** A polite live region announces scope changes ("Chart updated: Anna Blackwood, 3 acquisition channels."), including the fallback after a collapse; loading and expansions that keep the scope announce nothing.
-- **Discrepancies.** Bars always stack the children's supplied values; nothing is corrected or re-summed into the data. When the selected node's own reported total differs from its children's sum, a dashed marker shows the reported total for that month and a note appears under the legend.
-- **Axis.** The value axis starts at 0 and is recalculated per scope from both the stacked totals and the reported totals (at most five whole-number intervals: Company 0–400, Branch 1 0–250, Anna 0–40).
-- **Colours.** Each node has one colour, by node ID, wherever it appears: its colour is chosen among its siblings, so it is the same in its parent's breakdown and in its own single-series chart (James Walker is peach in Branch 1's chart and on his own; Branch 2 is peach in Company's chart and on its own). Acquisition channels keep the Figma colours by name (Existing clients `#B29DF8`, New organic `#F4BEB4`, New paid `#A75E6E`); other nodes take the palette in source order among their siblings, extended with two muted colours (`#7FAFA6`, `#E2C07E`) and three spares. Colours never repeat within a chart; nodes that never share a chart may share a colour.
-- **No tooltip, non-interactive legend.** The values are also available to assistive technology as a visually hidden table inside the chart region, together with a text summary.
-- **Data contract.** Values are client counts. The API serves and the client accepts any finite number, but negative values cannot be stacked on a 0-based axis: for such a scope the chart says so instead of drawing bars, and the values stay in the table and the chart's data table. Discrepancies use exact equality (the data are integers).
+- **Validation at the boundary:** the payload is checked at runtime and mapped to a typed tree.
+- **Pure domain functions:** visible rows, the chart model, discrepancies, axis, colours and the selection fallback are computed outside React, so the rules are testable and the components presentational.
+- **One owner for state:** `Dashboard` holds the request, expansion and selection state; expansion and selection are independent.
+- **Native `<table>`, not a treegrid:** dependable screen-reader table navigation without a custom keyboard model.
+- **Plain SVG, not a charting library:** per-month discrepancy markers, a sticky axis and text alternatives stay simple.
+- **Styling:** CSS Modules with design tokens from the Figma file.
 
-The chart is drawn with plain SVG and HTML (no chart library). On narrow screens the bars scroll inside the chart while the value axis stays visible.
+## Assumptions
 
-## Fonts
+Working assumptions, pending the open questions below:
 
-Inter is self-hosted from [`@fontsource-variable/inter`](https://fontsource.org/fonts/inter); no font service is contacted at runtime. The build bundles a single file, the Latin upright subset with the optical-size axis: the body text uses Inter (optical size 14) and the page title uses Inter Display (optical size 32). Only weight 400 is used.
+- **Data:** values are the supplied monthly figures for Feb 2024 to Jan 2025, shown as given.
+- **Chart scope follows selection, not expansion.**
+  - Company starts selected and expanded.
+  - The chart stacks the selected node's immediate children; a leaf shows its own values as one series.
+  - Clicking a row name selects it. The chevron, or a click elsewhere on an expandable row, toggles expansion.
+- **Hidden selection:** collapsing a row that hides the selection selects that row. Reopening restores nested expansion, not the old selection.
+- **Leaf rows and avatars:** rows without children have no chevron; advisers show initials, as no avatars were supplied.
+- **Legend and colours:** the legend is informational and there are no tooltips, as in the prototype. Channels use the three Figma colours, larger scopes add muted ones, and each node keeps its colour across scopes.
 
-Inter is licensed under the SIL Open Font License 1.1 (Copyright 2016 The Inter Project Authors). The build copies the licence to `dist/client/assets/Inter-OFL-LICENSE.txt`, next to the font file.
+## Data integrity and discrepancies
+
+The JSON is the source of truth and is never modified. Breakdown totals are calculated only for display.
+
+In seven places a parent's reported total differs from the sum of its children:
+
+| Node | Month | Reported | Sum of children |
+|---|---|---:|---:|
+| Company | May 2024 | 301 | 279 |
+| Branch 1 | Aug 2024 | 214 | 216 |
+| Anna Blackwood | May 2024 | 31 | 30 |
+| Anna Blackwood | Jun 2024 | 32 | 33 |
+| Anna Blackwood | Jul 2024 | 34 | 35 |
+| Anna Blackwood | Aug 2024 | 38 | 36 |
+| Anna Blackwood | Sep 2024 | 27 | 28 |
+
+- **The table** shows reported values.
+- **The bars** show the children's actual values.
+- **Where they differ,** a dashed marker shows the reported total, with an explanatory note.
+- **Missing breakdowns** (Branch 2, Branch 3, most advisers) are never filled in or shown as zero.
+
+## Accessibility and responsive behaviour
+
+- **Row headers** carry the level and parent, e.g. "Anna Blackwood level 3 adviser, in Branch 1".
+- **Controls:** native disclosure (`aria-expanded`) and chart-scope (`aria-pressed`) buttons with visible focus and 24 × 24 px minimum targets. Collapsed rows leave the tab order and accessibility tree at once.
+- **Announcements and chart alternative:** live regions announce loading, errors and scope changes; the chart has a text summary and a hidden table of every value.
+- **Motion:** expanding and collapsing animate as one block (300 ms), and reduced motion is respected.
+- **Narrow screens:** down to 375px the page never scrolls sideways; the chart and table scroll in their own containers, keeping the value axis and name column in view.
+
+Automated axe, keyboard and focus checks pass; manual screen-reader testing is still to be done.
+
+## Open questions
+
+- Should the chart break down by acquisition channel, or by the selected node's children?
+- Should the chart scope follow selection or expansion?
+- How should differing reported totals be presented?
+- Is the JSON authoritative where the design's figures differ?
+- Should rows without child data show a chevron, as in the design?
+- Should nested expansion be remembered?
+- Are avatar images and an extended palette available?
+- Is contained horizontal scrolling acceptable on small screens?
+
+## Limitations
+
+- **Data:** a read-only, fixed dataset.
+- **Series in the bars** are distinguished by colour and stack order only; the summary and tables give every value.
+- **Desktop-first:** narrow viewports scroll rather than reflow.
+- **Negative values:** the current chart does not draw them; it shows a message, and the values stay in the tables.
+- **Double-click on a row:** the first click toggles the row.
+
+## Next steps
+
+1. Settle the open questions with product and design.
+2. Fix the data inconsistencies and missing breakdowns at the source.
+3. Test with VoiceOver and NVDA, and with assistive-technology users.
+4. Extend the data contract as requirements evolve (more channels, longer periods, live data).
+5. Add production resilience and observability (retries, caching, logging, monitoring).
+
+## Fonts and licensing
+
+Inter and Inter Display are self-hosted from [`@fontsource-variable/inter`](https://fontsource.org/fonts/inter) under the SIL Open Font License 1.1 (Copyright 2016 The Inter Project Authors); the build includes the licence in `dist/client/assets/`.
