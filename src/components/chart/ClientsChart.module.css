@@ -7,7 +7,7 @@
   height: var(--chart-height);
   min-width: 0;
   margin: 0;
-  padding: var(--chart-padding-block) var(--chart-padding-inline);
+  padding: var(--chart-padding-top) var(--chart-padding-inline) var(--chart-padding-bottom);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
   color: var(--color-content-secondary);
@@ -15,20 +15,10 @@
   line-height: var(--font-caption-line-height);
 }
 
-/* Hidden summary sits in the panel's corner, clear of the axis labels. */
+/* Hidden caption and summary sit in the panel's corner, clear of the axis labels. */
 .chart > :global(.visually-hidden) {
   top: 0;
   left: 0;
-}
-
-/* The selected scope's name: body text, so it reads as a quiet label above the plot. */
-.heading {
-  flex: none;
-  margin: 0;
-  color: var(--color-content-primary);
-  font-size: var(--font-body-size);
-  line-height: var(--font-body-line-height);
-  overflow-wrap: anywhere;
 }
 
 .scroller {

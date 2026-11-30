@@ -42,13 +42,14 @@
   /* Panels */
   --radius-panel: 8px;
   --radius-control: 4px; /* implementation: focus ring and button corners */
-  --chart-padding-block: 16px;
-  --chart-padding-inline: 24px;
+  --chart-padding-top: 24px;
+  --chart-padding-inline: 16px;
+  --chart-padding-bottom: 16px;
   --chart-height: 430px; /* including padding, at the desktop reference viewport */
   --chart-axis-width: 40px; /* implementation: y-axis labels, kept visible while bars scroll */
   --chart-x-labels-height: 32px; /* implementation */
   --chart-month-min-width: 60px; /* implementation: keeps bars readable on narrow screens */
-  --chart-gap: 12px; /* implementation: plot → legend → note */
+  --chart-gap: 16px; /* implementation: plot → legend → note */
   --chart-swatch-size: 8px; /* legend swatch, estimated from the design screenshot */
   --color-chart-grid: #14141333; /* dotted grid, estimated from the design screenshot */
   --chart-label-clearance: 20px; /* implementation: a reported-total label (16px) never leaves the plot */

@@ -1,20 +1,18 @@
 import styles from './DashboardSkeleton.module.css';
 
-/** Decorative bar heights (percent of the plot), shaped like a typical year; not data. */
+/** Decorative bar heights for the chart loading skeleton, expressed as percentages. */
 const BAR_HEIGHTS = [62, 66, 70, 74, 78, 82, 86, 62, 62, 62, 62, 86] as const;
 const TABLE_ROWS = 4;
 const MONTH_CELLS = 12;
 
 /**
- * Placeholder for the chart and table while the client data loads, with the same panels,
- * heights and spacing as the loaded dashboard, so the page does not jump when the data arrives.
- * Purely visual (`aria-hidden`): the request's live region announces the loading state.
+ * Loading skeleton that preserves the dashboard layout to minimize layout shift.
+ * Hidden from assistive technologies; loading is announced via a live region.
  */
 export function DashboardSkeleton() {
   return (
     <div className={styles['skeleton']} aria-hidden="true" data-testid="dashboard-skeleton">
       <div className={styles['chart']}>
-        <span className={`${styles['block'] ?? ''} ${styles['heading'] ?? ''}`} />
         <div className={styles['plot']}>
           {BAR_HEIGHTS.map((height, index) => (
             <span key={index} className={`${styles['block'] ?? ''} ${styles['bar'] ?? ''}`} style={{ height: `${String(height)}%` }} />

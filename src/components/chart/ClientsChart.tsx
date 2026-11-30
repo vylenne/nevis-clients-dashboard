@@ -46,10 +46,9 @@ export function ClientsChart({ model }: ClientsChartProps) {
 
   return (
     <figure ref={figureRef} className={styles['chart']} aria-labelledby={captionId}>
-      {/* Visible scope name (useful when the selected row is scrolled away); the hidden prefix
-          keeps the figure's accessible name "Clients per month: {scope}". */}
-      <figcaption id={captionId} className={styles['heading']}>
-        <span className="visually-hidden">Clients per month:</span> {model.scope.name}
+      {/* Names the chart for assistive technology; not shown (the design has no chart title). */}
+      <figcaption id={captionId} className="visually-hidden">
+        Clients per month: {model.scope.name}
       </figcaption>
       <p id={summaryId} className="visually-hidden">
         {describeChart(model)}

@@ -182,18 +182,17 @@ describe('ClientsChart in the dashboard', () => {
     expect(within(chart()).queryAllByRole('link')).toHaveLength(0);
   });
 
-  it('shows the selected node as a visible heading inside the chart', async () => {
+  it('names the chart after the selected node for assistive technology, without a visible title', async () => {
     const user = await renderDashboard();
-    const caption = () => chart().querySelector('figcaption');
 
-    expect(caption()).toBeVisible();
-    expect(caption()?.textContent).toBe('Clients per month: Company');
     expect(chart()).toHaveAccessibleName('Clients per month: Company');
+    expect(screen.getByRole('region', { name: 'Clients per month: Company' })).toBeInTheDocument();
 
     await user.click(select('Branch 1'));
-    expect(caption()?.textContent).toBe('Clients per month: Branch 1');
-    // Only the name is visible; the prefix is for assistive technology.
-    expect(caption()?.querySelector('.visually-hidden')).toHaveTextContent('Clients per month:');
+    expect(chart()).toHaveAccessibleName('Clients per month: Branch 1');
+    expect(screen.getByRole('region', { name: 'Clients per month: Branch 1' })).toBeInTheDocument();
+    // The design has no chart title: the caption is for assistive technology only.
+    expect(chart().querySelector('figcaption')).toHaveClass('visually-hidden');
   });
 
   it('labels the reported total only on months where it differs from the breakdown', async () => {

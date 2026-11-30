@@ -1,7 +1,7 @@
 /* The error state uses the same panel surface as the chart and table. */
 .panel {
   margin: 0;
-  padding: var(--chart-padding-block) var(--chart-padding-inline);
+  padding: var(--space-4) var(--space-6);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }

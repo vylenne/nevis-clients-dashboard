@@ -30,12 +30,7 @@
   flex-direction: column;
   gap: var(--chart-gap);
   height: var(--chart-height);
-  padding: var(--chart-padding-block) var(--chart-padding-inline);
-}
-
-.heading {
-  width: 96px;
-  height: var(--font-body-line-height);
+  padding: var(--chart-padding-top) var(--chart-padding-inline) var(--chart-padding-bottom);
 }
 
 .plot {
