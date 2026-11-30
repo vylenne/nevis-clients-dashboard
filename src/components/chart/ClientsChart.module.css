@@ -15,10 +15,20 @@
   line-height: var(--font-caption-line-height);
 }
 
-/* Hidden caption and summary sit in the panel's corner, clear of the axis labels. */
+/* Hidden summary sits in the panel's corner, clear of the axis labels. */
 .chart > :global(.visually-hidden) {
   top: 0;
   left: 0;
+}
+
+/* The selected scope's name: body text, so it reads as a quiet label above the plot. */
+.heading {
+  flex: none;
+  margin: 0;
+  color: var(--color-content-primary);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line-height);
+  overflow-wrap: anywhere;
 }
 
 .scroller {
@@ -26,6 +36,8 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto hidden;
+  /* Keyboard scrolling brings a month into view beside, not under, the sticky value axis. */
+  scroll-padding-inline-start: var(--chart-axis-width);
 }
 
 .scroller:focus-visible {
@@ -64,11 +76,35 @@
   transform: translateY(-50%);
 }
 
-.plot {
-  display: block;
+.plotArea {
+  position: relative;
   grid-row: 2;
   grid-column: 2;
+  min-height: 0;
+}
+
+.plot {
+  display: block;
   overflow: visible;
+}
+
+/* The month whose tooltip is shown. */
+.activeBand {
+  fill: color-mix(in srgb, var(--color-content-primary) var(--opacity-row-hover), transparent);
+}
+
+/* Reported total where it differs from the breakdown: above the higher of marker and bar, kept
+   clear of the plot's top edge, on the panel colour so grid lines never cross the digits. */
+.reportedLabel {
+  position: absolute;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--color-surface);
+  color: var(--color-content-primary);
+  font-size: var(--font-caption-size);
+  line-height: var(--font-caption-line-height);
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 4px));
 }
 
 /* Adjacent segments meet without a seam: anti-aliased fractional edges would let the white
@@ -159,4 +195,76 @@
   .chart {
     padding-inline: var(--space-4);
   }
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-content-primary) 12%, transparent);
+  color: var(--color-content-primary);
+}
+
+/* Hoverable (WCAG 1.4.13): an invisible strip covers the gap between the month and the tooltip,
+   so the pointer can move onto it without crossing into the neighbouring month. */
+.tooltip::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--space-2);
+  content: '';
+}
+
+.tooltip[data-side='right']::before {
+  right: 100%;
+}
+
+.tooltip[data-side='left']::before {
+  left: 100%;
+}
+
+.tooltipTitle,
+.tooltipNote {
+  margin: 0;
+}
+
+.tooltipTitle {
+  margin-bottom: var(--space-1);
+}
+
+.tooltipList {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.tooltipRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tooltipRow dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-content-secondary);
+}
+
+.tooltipRow dd {
+  margin: 0;
+}
+
+.tooltipTotals {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-line);
+}
+
+.tooltipNote {
+  margin-top: var(--space-1);
+  color: var(--color-content-secondary);
 }

@@ -51,6 +51,20 @@ function chartAnnouncement(): HTMLElement {
   return region;
 }
 
+/** Labels on the chart: month key and the reported total shown. */
+function reportedLabels(): string[] {
+  return [...chart().querySelectorAll('[data-reported-label]')].map(
+    (label) => `${label.getAttribute('data-reported-label') ?? ''} ${label.textContent}`,
+  );
+}
+
+/** The visible tooltip's text, with whitespace between its parts. */
+function tooltipText(): string {
+  const tooltip = document.querySelector('[data-tooltip-month]');
+  if (tooltip === null) return '';
+  return [...tooltip.querySelectorAll('p, dt, dd')].map((part) => part.textContent.trim()).join(' ');
+}
+
 const select = (name: string) => screen.getByRole('button', { name: `Show ${name} in chart` });
 const disclosure = (name: string) => screen.getByRole('button', { name });
 
@@ -70,8 +84,8 @@ describe('ClientsChart in the dashboard', () => {
     expect(reportedMarkers()).toStrictEqual(['301']);
     expect(chart().querySelectorAll('[data-month]')).toHaveLength(12);
     // Branches as supplied, their sum, and the company's own reported total.
-    expect(chartDataRow('May 2024')).toStrictEqual(['156', '87', '36', '279', '301 (differs)']);
-    expect(chartDataRow('Jun 2024')).toStrictEqual(['188', '90', '39', '317', '317']);
+    expect(chartDataRow('May 2024')).toStrictEqual(['156', '87', '36', '279', '301', '+22']);
+    expect(chartDataRow('Jun 2024')).toStrictEqual(['188', '90', '39', '317', '317', '0']);
   });
 
   it('follows the selected row: Branch 1 by adviser, then Anna Blackwood by channel', async () => {
@@ -88,7 +102,7 @@ describe('ClientsChart in the dashboard', () => {
       'Sarah Smith',
     ]);
     expect(reportedMarkers()).toStrictEqual(['214']);
-    expect(chartDataRow('Aug 2024')).toStrictEqual(['38', '16', '51', '58', '53', '216', '214 (differs)']);
+    expect(chartDataRow('Aug 2024')).toStrictEqual(['38', '16', '51', '58', '53', '216', '214', '\u22122']);
     // Selecting did not expand the table.
     expect(disclosure('Branch 1')).toHaveAttribute('aria-expanded', 'false');
 
@@ -97,7 +111,7 @@ describe('ClientsChart in the dashboard', () => {
 
     expect(legendItems()).toStrictEqual(['Existing clients', 'New organic', 'New paid']);
     expect(reportedMarkers()).toStrictEqual(['31', '32', '34', '38', '27']);
-    expect(chartDataRow('Feb 2024')).toStrictEqual(['25', '0', '0', '25', '25']);
+    expect(chartDataRow('Feb 2024')).toStrictEqual(['25', '0', '0', '25', '25', '0']);
   });
 
   it('shows a node without children as a single series with no discrepancy note', async () => {
@@ -158,19 +172,73 @@ describe('ClientsChart in the dashboard', () => {
     expect(region).toHaveTextContent('Chart updated: Branch 2, its own monthly values.');
   });
 
-  it('keeps the drawing out of the accessibility tree and offers no tooltip or legend controls', async () => {
-    const user = await renderDashboard();
+  it('keeps the drawing out of the accessibility tree and the legend non-interactive', async () => {
+    await renderDashboard();
     const drawing = chart().querySelector('svg');
     if (drawing === null) throw new Error('No chart drawing');
 
     expect(drawing.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(within(chart()).queryAllByRole('button')).toHaveLength(0);
     expect(within(chart()).queryAllByRole('link')).toHaveLength(0);
+  });
 
-    const bar = chart().querySelector('[data-month="2024-05"] rect[data-series]');
-    if (bar === null) throw new Error('No bar segment');
-    await user.hover(bar);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  it('shows the selected node as a visible heading inside the chart', async () => {
+    const user = await renderDashboard();
+    const caption = () => chart().querySelector('figcaption');
+
+    expect(caption()).toBeVisible();
+    expect(caption()?.textContent).toBe('Clients per month: Company');
+    expect(chart()).toHaveAccessibleName('Clients per month: Company');
+
+    await user.click(select('Branch 1'));
+    expect(caption()?.textContent).toBe('Clients per month: Branch 1');
+    // Only the name is visible; the prefix is for assistive technology.
+    expect(caption()?.querySelector('.visually-hidden')).toHaveTextContent('Clients per month:');
+  });
+
+  it('labels the reported total only on months where it differs from the breakdown', async () => {
+    const user = await renderDashboard();
+    expect(reportedLabels()).toStrictEqual(['2024-05 301']);
+
+    await user.click(select('Branch 1'));
+    expect(reportedLabels()).toStrictEqual(['2024-08 214']);
+
+    await user.click(disclosure('Branch 1'));
+    await user.click(select('Anna Blackwood'));
+    expect(reportedLabels()).toStrictEqual(['2024-05 31', '2024-06 32', '2024-07 34', '2024-08 38', '2024-09 27']);
+
+    await user.click(select('James Walker'));
+    expect(reportedLabels()).toStrictEqual([]);
+  });
+
+  it('shows a month tooltip from the keyboard with the signed difference, and Escape hides it', async () => {
+    const user = await renderDashboard();
+    const region = screen.getByRole('region', { name: 'Clients per month: Company' });
+    region.focus();
+
+    // Right arrow starts at Feb 2024; four presses reach May 2024.
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(tooltipText()).toBe(
+      'May 2024 Branch 1 156 Branch 2 87 Branch 3 36 Sum of breakdown 279 Reported total 301 Difference +22 ' +
+        'The reported total is 22 higher than the sum of the breakdown.',
+    );
+    // The tooltip is visual only; the data table carries the same figures.
+    expect(document.querySelector('[data-tooltip-month]')).toHaveAttribute('aria-hidden', 'true');
+
+    await user.keyboard('{ArrowRight}');
+    // Series in legend order, like the legend below the chart.
+    expect(tooltipText()).toBe('Jun 2024 Branch 1 188 Branch 2 90 Branch 3 39 Total 317');
+
+    await user.keyboard('{Escape}');
+    expect(document.querySelector('[data-tooltip-month]')).toBeNull();
+
+    // A negative difference: Branch 1 in August.
+    await user.click(select('Branch 1'));
+    screen.getByRole('region', { name: 'Clients per month: Branch 1' }).focus();
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    expect(tooltipText()).toContain('Aug 2024');
+    expect(tooltipText()).toContain('Sum of breakdown 216 Reported total 214 Difference \u22122');
+    expect(tooltipText()).toContain('The reported total is 2 lower than the sum of the breakdown.');
   });
 });
 

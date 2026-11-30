@@ -163,3 +163,25 @@ describe('Dashboard request states', () => {
     });
   });
 });
+
+describe('Dashboard skeleton', () => {
+  it('shows a decorative skeleton only while loading, then the dashboard or the error', async () => {
+    const requests = installControllableFetch();
+    render(<Dashboard />);
+
+    const skeleton = screen.getByTestId('dashboard-skeleton');
+    expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+    // The live region still carries the loading message for assistive technology.
+    expect(screen.getByRole('status')).toHaveTextContent('Loading client data…');
+
+    await showError(requests);
+    expect(screen.queryByTestId('dashboard-skeleton')).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.getByTestId('dashboard-skeleton')).toBeInTheDocument();
+
+    requestAt(requests, 1).respond(okResponse());
+    expect(await findTable()).toBeVisible();
+    expect(screen.queryByTestId('dashboard-skeleton')).not.toBeInTheDocument();
+  });
+});

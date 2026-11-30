@@ -1,8 +1,10 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { describeChart, NEGATIVE_VALUES_MESSAGE, type ChartModel, type ChartMonth } from '../../domain/chartModel';
 import { ChartDataTable } from './ChartDataTable';
 import { ChartLegend } from './ChartLegend';
+import { ChartTooltip } from './ChartTooltip';
 import styles from './ClientsChart.module.css';
+import { TOOLTIP_WIDTH, useChartTooltip } from './useChartTooltip';
 
 export interface ClientsChartProps {
   readonly model: ChartModel;
@@ -14,7 +16,7 @@ const BAR_CORNER_RADIUS = 4;
 const SLOT_PERCENT = 100;
 
 export const DISCREPANCY_NOTE =
-  'Reported totals differ from the available breakdown in some months. Dashed markers show the reported totals.';
+  'Dashed markers and labels show reported totals where they differ from the sum of the breakdown.';
 
 /**
  * Stacked bar chart of a prepared `ChartModel`. Purely presentational: scope, series, colours,
@@ -24,25 +26,36 @@ export const DISCREPANCY_NOTE =
  * without measuring; labels are HTML. The drawing is hidden from assistive technology, which
  * gets a summary and the chart's values as a table instead. On narrow screens the bars scroll
  * horizontally inside a keyboard-focusable region while the value axis stays in view.
+ *
+ * Each differing month has a persistent label with its reported total. A tooltip shows a month's
+ * values on hover, tap, or the Left/Right arrow keys while the chart region has focus (see
+ * `useChartTooltip`); Escape dismisses it.
  */
 export function ClientsChart({ model }: ClientsChartProps) {
   const captionId = useId();
   const summaryId = useId();
   const clipPrefix = useId();
+  const figureRef = useRef<HTMLElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const active = useChartTooltip(figureRef, scrollerRef, model.scope.id);
   const slot = SLOT_PERCENT / model.months.length;
   const barWidth = slot * BAR_WIDTH_RATIO;
   const toY = (value: number) => (1 - value / model.axis.max) * 100;
   const hasDifferences = model.differingMonths.length > 0 && !model.hasNegativeValues;
+  const activeMonth = active === undefined ? undefined : model.months[active.index];
 
   return (
-    <figure className={styles['chart']} aria-labelledby={captionId}>
-      <figcaption id={captionId} className="visually-hidden">
-        Clients per month: {model.scope.name}
+    <figure ref={figureRef} className={styles['chart']} aria-labelledby={captionId}>
+      {/* Visible scope name (useful when the selected row is scrolled away); the hidden prefix
+          keeps the figure's accessible name "Clients per month: {scope}". */}
+      <figcaption id={captionId} className={styles['heading']}>
+        <span className="visually-hidden">Clients per month:</span> {model.scope.name}
       </figcaption>
       <p id={summaryId} className="visually-hidden">
         {describeChart(model)}
       </p>
       <div
+        ref={scrollerRef}
         className={styles['scroller']}
         role="region"
         aria-labelledby={captionId}
@@ -53,7 +66,7 @@ export function ClientsChart({ model }: ClientsChartProps) {
           <p className={styles['unsupported']}>{NEGATIVE_VALUES_MESSAGE}</p>
         ) : (
           <div className={styles['canvas']} aria-hidden="true">
-            <div className={styles['yAxis']}>
+            <div className={styles['yAxis']} data-y-axis="">
               <div className={styles['yTicks']}>
                 {model.axis.ticks.map((tick) => (
                   <span key={tick} className={styles['yTick']} style={{ top: `${String(toY(tick))}%` }}>
@@ -62,32 +75,61 @@ export function ClientsChart({ model }: ClientsChartProps) {
                 ))}
               </div>
             </div>
-            <svg className={styles['plot']} width="100%" height="100%" focusable="false">
-              {model.axis.ticks.map((tick) => (
-                <line
-                  key={tick}
-                  className={styles['gridLine']}
-                  x1="0"
-                  x2="100%"
-                  y1={`${String(toY(tick))}%`}
-                  y2={`${String(toY(tick))}%`}
-                />
-              ))}
-              {model.months.map((month) => (
-                <Bar
-                  key={month.key}
-                  month={month}
-                  colors={model.series.map((series) => series.color)}
-                  x={month.index * slot + (slot - barWidth) / 2}
-                  width={barWidth}
-                  toY={toY}
-                  clipId={`${clipPrefix}-bar-${String(month.index)}`}
-                />
-              ))}
-            </svg>
+            <div className={styles['plotArea']}>
+              <svg className={styles['plot']} width="100%" height="100%" focusable="false">
+                {active !== undefined && (
+                  <rect
+                    className={styles['activeBand']}
+                    x={`${String(active.index * slot)}%`}
+                    y="0"
+                    width={`${String(slot)}%`}
+                    height="100%"
+                  />
+                )}
+                {model.axis.ticks.map((tick) => (
+                  <line
+                    key={tick}
+                    className={styles['gridLine']}
+                    x1="0"
+                    x2="100%"
+                    y1={`${String(toY(tick))}%`}
+                    y2={`${String(toY(tick))}%`}
+                  />
+                ))}
+                {model.months.map((month) => (
+                  <Bar
+                    key={month.key}
+                    month={month}
+                    colors={model.series.map((series) => series.color)}
+                    x={month.index * slot + (slot - barWidth) / 2}
+                    width={barWidth}
+                    toY={toY}
+                    clipId={`${clipPrefix}-bar-${String(month.index)}`}
+                  />
+                ))}
+              </svg>
+              {/* Reported totals where they differ, above the higher of the marker and the bar. */}
+              {model.months
+                .filter((month) => month.differs)
+                .map((month) => (
+                  <span
+                    key={month.key}
+                    className={styles['reportedLabel']}
+                    data-reported-label={month.key}
+                    style={{
+                      left: `${String(month.index * slot + slot / 2)}%`,
+                      top: `max(${String(toY(Math.max(month.reportedTotal, month.stackedTotal)))}%, var(--chart-label-clearance))`,
+                    }}
+                  >
+                    {month.reportedTotal}
+                  </span>
+                ))}
+            </div>
             <ol className={styles['xLabels']}>
               {model.months.map((month) => (
-                <li key={month.key}>{month.label}</li>
+                <li key={month.key} data-month-slot={month.key}>
+                  {month.label}
+                </li>
               ))}
             </ol>
           </div>
@@ -102,6 +144,16 @@ export function ClientsChart({ model }: ClientsChartProps) {
           </svg>
           {DISCREPANCY_NOTE}
         </p>
+      )}
+      {active !== undefined && activeMonth !== undefined && !model.hasNegativeValues && (
+        <ChartTooltip
+          model={model}
+          month={activeMonth}
+          left={active.left}
+          top={active.top}
+          width={TOOLTIP_WIDTH}
+          side={active.side}
+        />
       )}
     </figure>
   );

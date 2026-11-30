@@ -1,14 +1,9 @@
-/* Loading and error states use the same panel surface as the table. */
+/* The error state uses the same panel surface as the chart and table. */
 .panel {
   margin: 0;
   padding: var(--chart-padding-block) var(--chart-padding-inline);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
-}
-
-.loading {
-  composes: panel;
-  color: var(--color-content-secondary);
 }
 
 .error {

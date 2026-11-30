@@ -51,3 +51,11 @@ test('unknown API paths return JSON 404 instead of the page shell', async ({ req
   expect(response.status()).toBe(404);
   expect(await response.json()).toStrictEqual({ error: 'Not found' });
 });
+
+test('serves the SVG favicon linked from the page', async ({ page, request }) => {
+  await page.goto('/');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg');
+  const response = await request.get('/favicon.svg');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('image/svg+xml');
+});

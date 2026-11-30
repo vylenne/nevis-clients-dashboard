@@ -51,6 +51,7 @@
   --chart-gap: 12px; /* implementation: plot → legend → note */
   --chart-swatch-size: 8px; /* legend swatch, estimated from the design screenshot */
   --color-chart-grid: #14141333; /* dotted grid, estimated from the design screenshot */
+  --chart-label-clearance: 20px; /* implementation: a reported-total label (16px) never leaves the plot */
 
   /* Table */
   --table-row-height: 56px; /* includes the 1px bottom divider */

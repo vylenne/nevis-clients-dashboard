@@ -1,4 +1,4 @@
-import type { ChartModel } from '../../domain/chartModel';
+import { formatSignedDifference, type ChartModel } from '../../domain/chartModel';
 
 export interface ChartDataTableProps {
   readonly model: ChartModel;
@@ -6,8 +6,8 @@ export interface ChartDataTableProps {
 
 /**
  * The chart's values as a table, for assistive technology only (visually hidden). With a
- * breakdown it lists each series, the stacked sum and the scope's reported total per month, so
- * discrepancies are explicit; without one it lists the scope's own values.
+ * breakdown it lists each series, the sum of the breakdown, the scope's reported total and the
+ * signed difference (reported minus breakdown) per month; without one, the scope's own values.
  */
 export function ChartDataTable({ model }: ChartDataTableProps) {
   const breakdown = model.breakdownKind !== undefined;
@@ -27,6 +27,7 @@ export function ChartDataTable({ model }: ChartDataTableProps) {
             <>
               <th scope="col">Sum of breakdown</th>
               <th scope="col">Reported total for {model.scope.name}</th>
+              <th scope="col">Difference</th>
             </>
           )}
         </tr>
@@ -41,10 +42,8 @@ export function ChartDataTable({ model }: ChartDataTableProps) {
             {breakdown && (
               <>
                 <td>{month.stackedTotal}</td>
-                <td>
-                  {month.reportedTotal}
-                  {month.differs ? ' (differs)' : ''}
-                </td>
+                <td>{month.reportedTotal}</td>
+                <td>{formatSignedDifference(month.difference)}</td>
               </>
             )}
           </tr>

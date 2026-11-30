@@ -60,7 +60,7 @@ Working assumptions, pending the open questions below:
   - Clicking a row name selects it. The chevron, or a click elsewhere on an expandable row, toggles expansion.
 - **Hidden selection:** collapsing a row that hides the selection selects that row. Reopening restores nested expansion, not the old selection.
 - **Leaf rows and avatars:** rows without children have no chevron; advisers show initials, as no avatars were supplied.
-- **Legend and colours:** the legend is informational and there are no tooltips, as in the prototype. Channels use the three Figma colours, larger scopes add muted ones, and each node keeps its colour across scopes.
+- **Legend, tooltip and colours:** the legend is informational. A tooltip per month (on hover, or with the arrow keys when the chart has focus) lists its values. Channels use the three Figma colours, larger scopes add muted ones, and each node keeps its colour across scopes.
 
 ## Data integrity and discrepancies
 
@@ -80,14 +80,14 @@ In seven places a parent's reported total differs from the sum of its children:
 
 - **The table** shows reported values.
 - **The bars** show the children's actual values.
-- **Where they differ,** a dashed marker shows the reported total, with an explanatory note.
+- **Where they differ,** a dashed marker and a label show the reported total. The month's tooltip adds the sum of the breakdown and the signed difference (reported minus breakdown, e.g. +22 for Company in May).
 - **Missing breakdowns** (Branch 2, Branch 3, most advisers) are never filled in or shown as zero.
 
 ## Accessibility and responsive behaviour
 
 - **Row headers** carry the level and parent, e.g. "Anna Blackwood level 3 adviser, in Branch 1".
 - **Controls:** native disclosure (`aria-expanded`) and chart-scope (`aria-pressed`) buttons with visible focus and 24 × 24 px minimum targets. Collapsed rows leave the tab order and accessibility tree at once.
-- **Announcements and chart alternative:** live regions announce loading, errors and scope changes; the chart has a text summary and a hidden table of every value.
+- **Announcements and chart alternative:** live regions announce loading, errors and scope changes. The chart has a text summary and a hidden table of every value, including the differences, so the visual tooltip adds no information of its own.
 - **Motion:** expanding and collapsing animate as one block (300 ms), and reduced motion is respected.
 - **Narrow screens:** down to 375px the page never scrolls sideways; the chart and table scroll in their own containers, keeping the value axis and name column in view.
 

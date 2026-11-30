@@ -1,0 +1,116 @@
+/* Same panels, heights and gaps as the loaded chart and table. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-stack-gap);
+}
+
+.block {
+  display: block;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-content-primary) 6%, var(--color-surface));
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.chart,
+.table {
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chart-gap);
+  height: var(--chart-height);
+  padding: var(--chart-padding-block) var(--chart-padding-inline);
+}
+
+.heading {
+  width: 96px;
+  height: var(--font-body-line-height);
+}
+
+.plot {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  gap: 2.5%;
+  min-height: 0;
+  padding: var(--space-2) 1.25% var(--chart-x-labels-height) var(--chart-axis-width);
+}
+
+.bar {
+  flex: 1 1 0;
+}
+
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.legendItem {
+  width: 72px;
+  height: var(--font-caption-line-height);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: var(--table-row-height);
+  padding: 0 var(--table-cell-padding-inline) 0 var(--table-row-offset-1);
+  box-shadow: inset 0 -1px 0 var(--color-line);
+}
+
+.row:last-child {
+  box-shadow: none;
+}
+
+.name {
+  flex: none;
+  width: 120px;
+  height: var(--font-body-line-height);
+}
+
+.values {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(12, minmax(32px, 1fr));
+  gap: var(--space-6);
+  overflow: hidden;
+}
+
+.value {
+  justify-self: end;
+  width: 32px;
+  height: var(--font-body-line-height);
+}
+
+@media (max-width: 600px) {
+  .chart {
+    padding-inline: var(--space-4);
+  }
+
+  .row {
+    padding-left: var(--space-2);
+  }
+
+  .name {
+    width: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+  }
+}

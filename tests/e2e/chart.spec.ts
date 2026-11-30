@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const TABLE_NAME = 'Clients per month by company, branch, adviser and acquisition channel';
-const NOTE = 'Reported totals differ from the available breakdown in some months. Dashed markers show the reported totals.';
+const NOTE = 'Dashed markers and labels show reported totals where they differ from the sum of the breakdown.';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -15,7 +15,8 @@ const legend = (page: Page) => chart(page).getByRole('list', { name: 'Legend' })
 const selectRow = (page: Page, name: string) => page.getByRole('button', { name: `Show ${name} in chart` });
 const disclosure = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const bar = (page: Page, monthKey: string) => chart(page).locator(`[data-month="${monthKey}"]`);
-const yLabels = (page: Page) => chart(page).locator('[aria-hidden="true"] span');
+const yLabels = (page: Page) => chart(page).locator('[aria-hidden="true"] span:not([data-reported-label])');
+const tooltip = (page: Page) => chart(page).locator('[data-tooltip-month]');
 
 /** Waits until no expand/collapse motion is running (no inline transforms or height left). */
 async function waitForTableToSettle(page: Page): Promise<void> {
@@ -83,11 +84,12 @@ test('shows the company split by branch, consistent with the table', async ({ pa
     .filter({ has: page.getByRole('rowheader', { name: /^Company level 1 / }) })
     .getByRole('cell')
     .allTextContents();
+  // Data table columns: series…, sum of breakdown, reported total, difference.
   const chartReported = await chart(page)
     .getByRole('table')
-    .locator('tbody tr td:last-child')
+    .locator('tbody tr td:nth-last-child(2)')
     .allTextContents();
-  expect(chartReported.map((text) => text.replace(' (differs)', ''))).toStrictEqual(tableValues);
+  expect(chartReported).toStrictEqual(tableValues);
 });
 
 test('drills down by row name, independently of expansion, and falls back when hidden', async ({ page }) => {
@@ -116,9 +118,9 @@ test('drills down by row name, independently of expansion, and falls back when h
   await expect(chart(page).locator('[data-reported]')).toHaveCount(5);
   await expect(yLabels(page)).toHaveText(['0', '10', '20', '30', '40']);
 
-  // Hovering a bar shows no tooltip.
+  // Hovering a month shows its tooltip, here with a negative difference.
   await bar(page, '2024-06').locator('rect[data-series]').first().hover();
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(tooltip(page)).toContainText('Sum of breakdown33Reported total32Difference\u22121');
 
   // Collapsing Branch 1 hides Anna: the chart falls back to Branch 1 and stays there.
   await disclosure(page, 'Branch 1').focus();
@@ -224,17 +226,21 @@ test('every node and month: the table matches the source and every chart scope m
       const sum = childValues.reduce((total, value) => total + value, 0);
       const reported = node.values[month] ?? Number.NaN;
       const differs = sum !== reported;
+      const difference = reported - sum;
       expect(cells, `${node.name} ${label}`).toStrictEqual([
         ...childValues.map(String),
         String(sum),
-        differs ? `${String(reported)} (differs)` : String(reported),
+        String(reported),
+        difference > 0 ? `+${String(difference)}` : difference < 0 ? `\u2212${String(-difference)}` : '0',
       ]);
       if (differs) differing.push(`${node.name} ${label} ${String(reported)}`);
     }
 
-    // One marker per differing month, at the table's (reported) value.
+    // One marker and one label per differing month, both at the table's (reported) value.
+    const expectedReported = differing.filter((entry) => entry.startsWith(`${node.name} `)).map((entry) => entry.split(' ').at(-1));
     const markers = await chart(page).locator('[data-reported]').evaluateAll((items) => items.map((item) => item.getAttribute('data-reported')));
-    expect(markers).toStrictEqual(differing.filter((entry) => entry.startsWith(`${node.name} `)).map((entry) => entry.split(' ').at(-1)));
+    expect(markers).toStrictEqual(expectedReported);
+    await expect(chart(page).locator('[data-reported-label]')).toHaveText(expectedReported.map(String));
 
     // The axis covers both the stacked totals and the reported totals.
     const top = Number((await yLabels(page).last().textContent()) ?? Number.NaN);
@@ -253,4 +259,67 @@ test('every node and month: the table matches the source and every chart scope m
   }
 
   expect(differing).toStrictEqual(KNOWN_DISCREPANCIES);
+});
+
+/** The seven parent/children mismatches, with breakdown, reported total and signed difference. */
+const DISCREPANCIES = [
+  { scope: 'Company', month: '2024-05', label: 'May 2024', sum: 279, reported: 301, difference: '+22', direction: '22 higher' },
+  { scope: 'Branch 1', month: '2024-08', label: 'Aug 2024', sum: 216, reported: 214, difference: '−2', direction: '2 lower' },
+  { scope: 'Anna Blackwood', month: '2024-05', label: 'May 2024', sum: 30, reported: 31, difference: '+1', direction: '1 higher' },
+  { scope: 'Anna Blackwood', month: '2024-06', label: 'Jun 2024', sum: 33, reported: 32, difference: '−1', direction: '1 lower' },
+  { scope: 'Anna Blackwood', month: '2024-07', label: 'Jul 2024', sum: 35, reported: 34, difference: '−1', direction: '1 lower' },
+  { scope: 'Anna Blackwood', month: '2024-08', label: 'Aug 2024', sum: 36, reported: 38, difference: '+2', direction: '2 higher' },
+  { scope: 'Anna Blackwood', month: '2024-09', label: 'Sep 2024', sum: 28, reported: 27, difference: '−1', direction: '1 lower' },
+] as const;
+
+test('labels and tooltips show all seven discrepancies with signed differences', async ({ page }) => {
+  await page.goto('/');
+  await disclosure(page, 'Branch 1').click();
+
+  for (const scope of ['Company', 'Branch 1', 'Anna Blackwood'] as const) {
+    if (scope !== 'Company') await selectRow(page, scope).click();
+    await expect(chart(page)).toHaveAccessibleName(`Clients per month: ${scope}`);
+    const expected = DISCREPANCIES.filter((item) => item.scope === scope);
+    const labels = chart(page).locator('[data-reported-label]');
+    await expect(labels).toHaveText(expected.map((item) => String(item.reported)));
+
+    const plot = await box(chart(page).locator('svg').first());
+    const labelBoxes = await labels.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON() as DOMRect));
+    for (const [index, item] of expected.entries()) {
+      const label = labelBoxes[index];
+      if (label === undefined) throw new Error('Missing label');
+      // Inside the plot, above the higher of marker and bar (or held just below the plot's top edge).
+      expect(label.top).toBeGreaterThanOrEqual(plot.y - 0.5);
+      expect(label.bottom).toBeLessThanOrEqual(Math.max(await markerY(page, item.month), plot.y + 20) + 0.5);
+      expect(label.bottom).toBeLessThanOrEqual(Math.max(await barTop(page, item.month), plot.y + 20) + 0.5);
+      // Centred on its own month, clear of its neighbours.
+      const slot = await box(chart(page).locator(`[data-month-slot="${item.month}"]`));
+      expect(label.left).toBeGreaterThanOrEqual(slot.x);
+      expect(label.right).toBeLessThanOrEqual(slot.x + slot.width);
+
+      // Hovering the month (low on its column, below any open tooltip) shows the breakdown, the
+      // reported total and the signed difference.
+      await page.mouse.move(slot.x + slot.width / 2, plot.y + plot.height * 0.92);
+      await expect(tooltip(page)).toHaveAttribute('data-tooltip-month', item.month);
+      await expect(tooltip(page)).toContainText(
+        `Sum of breakdown${String(item.sum)}Reported total${String(item.reported)}Difference${item.difference}`,
+      );
+      await expect(tooltip(page)).toContainText(`The reported total is ${item.direction} than the sum of the breakdown.`);
+      const panel = await box(chart(page));
+      const tip = await box(tooltip(page));
+      expect(tip.x).toBeGreaterThanOrEqual(panel.x);
+      expect(tip.x + tip.width).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    await page.mouse.move(0, 0);
+    await expect(tooltip(page)).toHaveCount(0);
+  }
+
+  // A month without a discrepancy shows a plain total and no difference.
+  await selectRow(page, 'Company').click();
+  const june = await box(chart(page).locator('[data-month-slot="2024-06"]'));
+  await page.mouse.move(june.x + june.width / 2, june.y - 100);
+  await expect(tooltip(page)).toContainText('Total317');
+  await expect(tooltip(page)).not.toContainText('Difference');
+  await page.keyboard.press('Escape');
+  await expect(tooltip(page)).toHaveCount(0);
 });

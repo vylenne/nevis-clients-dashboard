@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { MONTHS } from '../../domain/months';
 import type { ClientNode } from '../../domain/tree';
 import type { VisibleRow } from '../../domain/visibleRows';
@@ -43,7 +43,8 @@ export function HierarchyTable({ caption, rows, selectedId, onToggle, onSelect }
 
   // One delegated native listener: jsx-a11y rightly rejects onClick on <tr>, and the chevron
   // button already provides the accessible, keyboard-operable equivalent.
-  useEffect(() => {
+  // A layout effect: the listener is attached during the commit, before the rows can be clicked.
+  useLayoutEffect(() => {
     const table = tableRef.current;
     if (table === null) return undefined;
     const toggleRowOnClick = (event: MouseEvent) => {

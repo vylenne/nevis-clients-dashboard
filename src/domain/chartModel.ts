@@ -30,6 +30,8 @@ export interface ChartMonth {
   readonly reportedTotal: number;
   /** True when the reported total differs from the stacked breakdown (exact comparison). */
   readonly differs: boolean;
+  /** Reported total minus the stacked breakdown: positive when the reported total is higher. */
+  readonly difference: number;
 }
 
 export interface ChartModel {
@@ -85,6 +87,7 @@ export function buildChartModel(root: ClientNode, scope: ClientNode): ChartModel
       stackedTotal,
       reportedTotal,
       differs: stackedTotal !== reportedTotal,
+      difference: reportedTotal - stackedTotal,
     };
   });
 
@@ -138,4 +141,18 @@ export function announceChartScope(model: ChartModel): string {
   if (breakdownKind === undefined) return `Chart updated: ${scope.name}, its own monthly values.`;
   const kind = series.length === 1 ? NODE_KIND_LABELS[breakdownKind] : NODE_KIND_PLURALS[breakdownKind];
   return `Chart updated: ${scope.name}, ${String(series.length)} ${kind}.`;
+}
+
+/** A signed difference for display: "+22", "−2" (true minus sign) or "0". */
+export function formatSignedDifference(difference: number): string {
+  if (difference > 0) return `+${String(difference)}`;
+  if (difference < 0) return `\u2212${String(Math.abs(difference))}`;
+  return '0';
+}
+
+/** One sentence on how the reported total relates to the breakdown in a month. */
+export function explainDifference(month: ChartMonth): string {
+  if (month.difference === 0) return 'The reported total matches the sum of the breakdown.';
+  const direction = month.difference > 0 ? 'higher' : 'lower';
+  return `The reported total is ${String(Math.abs(month.difference))} ${direction} than the sum of the breakdown.`;
 }

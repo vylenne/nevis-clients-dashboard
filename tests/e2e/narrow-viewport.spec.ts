@@ -117,3 +117,45 @@ test('scrolls the chart inside its own container at 375px, keeping the value axi
   expect(results.passes.map((rule) => rule.id)).toEqual(expect.arrayContaining(['scrollable-region-focusable']));
   expect(results.violations.map((violation) => violation.id)).toStrictEqual([]);
 });
+
+test('keeps discrepancy labels and the tooltip readable while the chart scrolls at 375px', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Branch 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Show Anna Blackwood in chart' }).click();
+  const region = page.getByRole('region', { name: 'Clients per month: Anna Blackwood' });
+  const figure = page.getByRole('figure');
+  await region.focus();
+
+  // Step through the months with the keyboard; each differing month's label and the tooltip stay
+  // inside the visible chart, to the right of the sticky value axis.
+  const expected: Readonly<Record<string, string>> = {
+    '2024-05': '+1',
+    '2024-06': '−1',
+    '2024-07': '−1',
+    '2024-08': '+2',
+    '2024-09': '−1',
+  };
+  for (let step = 0; step < 12; step += 1) {
+    await page.keyboard.press('ArrowRight');
+    const month = await figure.locator('[data-tooltip-month]').getAttribute('data-tooltip-month');
+    if (month === null) throw new Error('No tooltip');
+    const regionBox = await region.boundingBox();
+    const figureBox = await figure.boundingBox();
+    const tip = await figure.locator('[data-tooltip-month]').boundingBox();
+    if (regionBox === null || figureBox === null || tip === null) throw new Error('No layout');
+    expect(tip.x).toBeGreaterThanOrEqual(figureBox.x);
+    expect(tip.x + tip.width).toBeLessThanOrEqual(figureBox.x + figureBox.width + 0.5);
+
+    const difference = expected[month];
+    if (difference === undefined) continue;
+    await expect(figure.locator('[data-tooltip-month]')).toContainText(`Difference${difference}`);
+    const label = await figure.locator(`[data-reported-label="${month}"]`).boundingBox();
+    if (label === null) throw new Error(`No label for ${month}`);
+    expect(label.x).toBeGreaterThanOrEqual(regionBox.x + 40); // clear of the 40px value axis
+    expect(label.x + label.width).toBeLessThanOrEqual(regionBox.x + regionBox.width);
+  }
+
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});

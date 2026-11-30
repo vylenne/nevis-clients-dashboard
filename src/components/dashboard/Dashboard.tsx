@@ -9,6 +9,7 @@ import { ClientsChart } from '../chart/ClientsChart';
 import { HierarchyTable } from '../table/HierarchyTable';
 import { useExpansion, type Expansion } from '../table/useExpansion';
 import styles from './Dashboard.module.css';
+import { DashboardSkeleton } from './DashboardSkeleton';
 import { RequestStatus, type RequestStatusProps } from './RequestStatus';
 
 const LOADING_MESSAGE = 'Loading client data…';
@@ -63,6 +64,7 @@ export function Dashboard() {
       ) : (
         <RequestStatus {...nonErrorStatus(state)} />
       )}
+      {state.status === 'loading' && <DashboardSkeleton />}
       {state.status === 'success' && (
         <ClientsView root={state.data} expansion={expansion} selectedId={selectedId} onSelect={setSelectedId} />
       )}

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { deepFreeze } from '../../tests/helpers/fixtures';
 import { nodeNamed, originalTree } from '../../tests/helpers/tree';
-import { announceChartScope, buildChartModel, describeChart, NEGATIVE_VALUES_MESSAGE, type ChartModel } from './chartModel';
+import {
+  announceChartScope,
+  buildChartModel,
+  describeChart,
+  explainDifference,
+  formatSignedDifference,
+  NEGATIVE_VALUES_MESSAGE,
+  type ChartModel,
+} from './chartModel';
 import type { ClientNode } from './tree';
 
 const MONTH_LABELS = [
@@ -228,5 +236,38 @@ describe('describeChart', () => {
     expect(describeChart(buildChartModel(matching, matching))).toBe(
       'Stacked bars for Parent by adviser, Feb 2024 to Jan 2025, from bottom to top in legend order: Child. The breakdown matches the reported totals in every month.',
     );
+  });
+});
+
+describe('signed differences (reported total minus breakdown)', () => {
+  it('match the seven known discrepancies, in both directions, and are 0 elsewhere', () => {
+    const differences = (scope: string) =>
+      modelFor(scope)
+        .months.filter((month) => month.differs)
+        .map((month) => `${month.label} ${String(month.stackedTotal)} ${String(month.reportedTotal)} ${formatSignedDifference(month.difference)}`);
+
+    expect(differences('Company')).toStrictEqual(['May 2024 279 301 +22']);
+    expect(differences('Branch 1')).toStrictEqual(['Aug 2024 216 214 \u22122']);
+    expect(differences('Anna Blackwood')).toStrictEqual([
+      'May 2024 30 31 +1',
+      'Jun 2024 33 32 \u22121',
+      'Jul 2024 35 34 \u22121',
+      'Aug 2024 36 38 +2',
+      'Sep 2024 28 27 \u22121',
+    ]);
+    expect(modelFor('Company').months.filter((month) => !month.differs).every((month) => month.difference === 0)).toBe(true);
+  });
+
+  it('formats the sign and explains the direction', () => {
+    expect([formatSignedDifference(22), formatSignedDifference(-2), formatSignedDifference(0)]).toStrictEqual(['+22', '\u22122', '0']);
+    const company = modelFor('Company');
+    const branch1 = modelFor('Branch 1');
+    const may = company.months[3];
+    const aug = branch1.months[6];
+    const jun = company.months[4];
+    if (may === undefined || aug === undefined || jun === undefined) throw new Error('Missing month');
+    expect(explainDifference(may)).toBe('The reported total is 22 higher than the sum of the breakdown.');
+    expect(explainDifference(aug)).toBe('The reported total is 2 lower than the sum of the breakdown.');
+    expect(explainDifference(jun)).toBe('The reported total matches the sum of the breakdown.');
   });
 });

@@ -15,15 +15,15 @@ export type RequestStatusProps =
  *
  * The polite `role="status"` region stays mounted in every state, so screen readers announce
  * changes to its text (a live region inserted together with its text is often not announced).
- * Loading text is visible; the success message is visually hidden, because the loaded content
- * itself is the visual confirmation. Errors use `role="alert"` (announced on insertion) and the
- * status region is emptied (and visually hidden) meanwhile, so nothing is announced twice. The retry button is a
- * native button, so it works with Enter and Space and is reachable with Tab.
+ * Its text is visually hidden: while loading, the dashboard skeleton is the visual cue, and on
+ * success the loaded content itself is the confirmation. Errors use `role="alert"` (announced on
+ * insertion) and the status region is emptied meanwhile, so nothing is announced twice. The retry
+ * button is a native button, so it works with Enter and Space and is reachable with Tab.
  */
 export function RequestStatus(props: RequestStatusProps) {
   return (
     <>
-      <p role="status" className={statusClassName(props.status)}>
+      <p role="status" className="visually-hidden">
         {props.status === 'error' ? '' : props.message}
       </p>
       {props.status === 'error' && (
@@ -41,7 +41,3 @@ export function RequestStatus(props: RequestStatusProps) {
   );
 }
 
-/** The live region keeps the same element in every state; only its presentation changes. */
-function statusClassName(status: RequestStatusProps['status']): string | undefined {
-  return status === 'loading' ? styles['loading'] : 'visually-hidden';
-}
