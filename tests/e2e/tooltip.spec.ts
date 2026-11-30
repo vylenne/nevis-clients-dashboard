@@ -14,6 +14,55 @@ async function box(locator: Locator) {
   return found;
 }
 
+/**
+ * A one-finger horizontal swipe through the browser's touch input (CDP `Input.dispatchTouchEvent`,
+ * the path Playwright's own `tap` uses), so the browser scrolls natively. The experimental
+ * `Input.synthesizeScrollGesture` is avoided: its touch gestures did not scroll in headless Chromium
+ * on Linux CI. This path scrolls in headless Chromium on macOS; Linux is expected to behave the
+ * same (Playwright's tap uses it successfully there) but is not yet confirmed by CI.
+ */
+async function touchSwipe(page: Page, start: { x: number; y: number }, distanceX: number) {
+  // The swipe must start on the chart itself, not on the tooltip or anything else above it.
+  const target = await page.evaluate(({ x, y }) => {
+    const element = document.elementFromPoint(x, y);
+    return {
+      inChart: Boolean(element?.closest('figure [role="region"]')),
+      onTooltip: Boolean(element?.closest('[data-tooltip-month]')),
+    };
+  }, start);
+  expect(target).toStrictEqual({ inChart: true, onTooltip: false });
+
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (x: number) => [{ x, y: start.y, id: 1 }];
+  const steps = 10;
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touch(start.x) });
+    for (let step = 1; step <= steps; step += 1) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touch(start.x + (distanceX * step) / steps) });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/** Waits until the chart's scroll position (including momentum after a swipe) stops changing. */
+async function waitForScrollToSettle(page: Page) {
+  await expect
+    .poll(async () =>
+      chartRegion(page).evaluate(
+        (element) =>
+          new Promise<boolean>((resolve) => {
+            const before = element.scrollLeft;
+            window.setTimeout(() => {
+              resolve(element.scrollLeft === before);
+            }, 150);
+          }),
+      ),
+    )
+    .toBe(true);
+}
+
 /** Moves the mouse onto a month's column, low on the plot (below any open tooltip). */
 async function hoverMonth(page: Page, month: string) {
   const slot = await box(chart(page).locator(`[data-month-slot="${month}"]`));
@@ -142,37 +191,38 @@ test.describe('touch', () => {
     await page.touchscreen.tap(slot.x + slot.width / 2, plot.y + plot.height * 0.8);
     await expect(tooltip(page)).toHaveAttribute('data-tooltip-month', '2024-03');
 
-    // A real touch swipe on the chart: it scrolls and closes the tooltip without opening another.
+    // A real touch swipe on the chart: the browser scrolls it natively and the tooltip closes,
+    // without another one opening.
     const region = await box(chartRegion(page));
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round(region.x + region.width * 0.7),
-      y: Math.round(plot.y + plot.height * 0.8),
-      xDistance: -220,
-      yDistance: 0,
-      gestureSourceType: 'touch',
-      speed: 800,
-    });
+    const swipeY = plot.y + plot.height * 0.8;
+    await touchSwipe(page, { x: region.x + region.width * 0.7, y: swipeY }, -220);
     await expect.poll(() => chartRegion(page).evaluate((element) => element.scrollLeft)).toBeGreaterThan(100);
-    await page.waitForTimeout(200);
+    await waitForScrollToSettle(page);
     await expect(tooltip(page)).toHaveCount(0);
 
-    // A swipe that starts on a month never opens it.
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round(region.x + region.width * 0.6),
-      y: Math.round(plot.y + plot.height * 0.8),
-      xDistance: 150,
-      yDistance: 0,
-      gestureSourceType: 'touch',
-      speed: 800,
-    });
-    await page.waitForTimeout(200);
+    // A swipe that starts on a month scrolls back and never opens it.
+    const scrolledLeft = await chartRegion(page).evaluate((element) => element.scrollLeft);
+    await touchSwipe(page, { x: region.x + region.width * 0.6, y: swipeY }, 150);
+    await expect.poll(() => chartRegion(page).evaluate((element) => element.scrollLeft)).toBeLessThan(scrolledLeft);
+    await waitForScrollToSettle(page);
     await expect(tooltip(page)).toHaveCount(0);
 
-    // Tapping outside the chart closes a tooltip opened by a tap.
-    const visibleSlot = await box(chart(page).locator('[data-month-slot="2024-04"]'));
-    await page.touchscreen.tap(visibleSlot.x + visibleSlot.width / 2, plot.y + plot.height * 0.8);
-    await expect(tooltip(page)).toHaveCount(1);
+    // Tapping a month that is in view after the swipes opens it (how far a swipe's momentum
+    // scrolls varies, so the month is chosen by what is visible, not fixed); tapping outside the
+    // chart closes it.
+    const axis = await box(chart(page).locator('[data-y-axis]'));
+    const visible = await chart(page)
+      .locator('[data-month-slot]')
+      .evaluateAll(
+        (slots, bounds) =>
+          slots
+            .map((slot) => ({ month: slot.getAttribute('data-month-slot'), rect: slot.getBoundingClientRect() }))
+            .find(({ rect }) => rect.left >= bounds.left && rect.right <= bounds.right),
+        { left: axis.x + axis.width, right: region.x + region.width },
+      );
+    if (visible?.month === undefined || visible.month === null) throw new Error('No month fully in view');
+    await page.touchscreen.tap(visible.rect.left + visible.rect.width / 2, swipeY);
+    await expect(tooltip(page)).toHaveAttribute('data-tooltip-month', visible.month);
     await page.touchscreen.tap(20, 20);
     await expect(tooltip(page)).toHaveCount(0);
   });
